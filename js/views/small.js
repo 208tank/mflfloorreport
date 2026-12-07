@@ -2,6 +2,7 @@
 // summary, recommendations (code required or not), NDE scope, intervals, thickness, the 16 external / internal /
 // insulation items with their tables, then follow-up and sign-off. Values the full inspection already holds
 // (shell courses, roof UT, nozzles, floor indications, settlement survey) are shown beside each item, read-only.
+import { fmtArea } from '../app/textfmt-ui.js';
 import { S, secData } from '../app/state.js';
 import { field, rerenderKeep, valOf, unitFor } from '../app/fields.js';
 import { defineView, renderAll, renderView } from '../app/nav.js';
@@ -137,7 +138,7 @@ function itemHTML(it, n) {
   const seg = RATINGS.map(([k, l]) => `<button class="btn sm${r === k ? ' on r-' + k : ''}" data-act="sm-rate" data-k="${it.k}" data-v="${k}" aria-pressed="${r === k}">${l}</button>`).join('');
   return `<section class="card sm-item${r ? ' rated r-' + r : ''}" id="sm-${it.k}"><div class="sp-head"><h3>${n} ${h(it.label)}</h3><div class="seg">${seg}</div></div>
     ${existing(it)}
-    ${field('Comments', `${P}items.${it.k}.text`, 'area', { rows: 2, value: v.text || '', ph: 'Condition, findings, location' })}
+    ${fmtArea(field('Comments', `${P}items.${it.k}.text`, 'area', { rows: 2, value: v.text || '', ph: 'Condition, findings, location — starts as a bullet' }))}
     ${it.table ? `<div class="sm-table">${TABLE[it.table]()}</div>` : ''}</section>`;
 }
 

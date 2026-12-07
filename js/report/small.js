@@ -21,6 +21,7 @@ import { CORRECTIONS } from '../calc.js';
 import { patchList } from '../patches.js';
 import { floorParts } from './floor.js';
 import { hasFloorUT } from '../floorut.js';
+import { fmtHTML, hasFormat } from '../textfmt.js';
 
 /** Chapters of the small report, in the template's order. */
 /** Appendices of the small report (each printed only when it has content). */
@@ -170,7 +171,7 @@ export function buildSmallReport(job, layout, calc, company, photos, opts = {}, 
   /* ---- 2–4 checklist tables (as the template), then the supporting tables ---- */
   const chk = (grp) => `<table class="sm-chk"><thead><tr><th>Item</th><th>Condition</th><th>Comments</th></tr></thead><tbody>${ITEMS.filter((x) => x.grp === grp).map((it) => {
     const v = S.items[it.k] || {}, txt = String(v.text || '').trim();
-    return `<tr><td class="i">${h(it.label)}</td><td class="c">${rating(v.rating)}</td><td${txt ? '' : ' class="x"'}>${txt ? h(txt).replace(/\n/g, '<br>') : '—'}</td></tr>`;
+    return `<tr><td class="i">${h(it.label)}</td><td class="c">${rating(v.rating)}</td><td${txt ? '' : ' class="x"'}>${txt ? (hasFormat(txt) ? fmtHTML(txt) : h(txt).replace(/\n/g, '<br>')) : '—'}</td></tr>`;
   }).join('')}</tbody></table>`;
   const extCh = () => `<section>${chk('ext')}${projT()}${oppT()}${tiltT()}</section>`;
   const intCh = () => `<section>${chk('int')}${edgeT()}</section>`;

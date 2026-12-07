@@ -3,6 +3,8 @@
 import { assessCardHTML, calibrationCardHTML, scopeCardHTML } from './r2fields.js';
 import { S, secData, secPhotos } from '../app/state.js';
 import { sxIn, sxSel } from '../app/fields.js';
+import { fmtArea } from '../app/textfmt-ui.js';
+import { fmtHTML, plainText } from '../textfmt.js';
 import { after, childViews, defineView, go, renderNav, renderView } from '../app/nav.js';
 import { onAction, onChange } from '../app/actions.js';
 import { checkStorage, commit, photoRoomOk, scheduleSave } from '../app/persist.js';
@@ -98,8 +100,8 @@ function viewEquip() {
 function viewObs() {
   const k = viewPlace(S.view).sec, d = secData(k), ph = secPhotos(k);
   const rows = d.obs.map((o, i) => { const lp = ph.filter((p) => p.obs === o.id); return `<div class="obs-row c-${o.cond || 'x'}"><div class="obs-no">${i + 1}</div>
-    <div class="obs-main"><div class="obs-top">${sxIn('obs', k, o, 'item', 'text', 'class="obs-item" placeholder="Item / component"')}${sxIn('obs', k, o, 'loc', 'text', 'placeholder="Location"')}${sxSel('obs', k, o, 'cond', CONDITIONS)}<button aria-label="Remove" class="btn sm icon ghost danger" data-act="sx-del" data-kind="obs" data-sec="${k}" data-iid="${o.id}" title="Remove">✕</button></div>
-    ${sxIn('obs', k, o, 'text', 'area', 'placeholder="Observation"')}
+    <div class="obs-main"><div class="obs-top">${sxIn('obs', k, o, 'item', 'text', 'class="obs-item" placeholder="Item / component"')}${sxIn('obs', k, o, 'loc', 'text', 'placeholder="Location"')}${sxSel('obs', k, o, 'cond', CONDITIONS)}<span class="obs-move"><button aria-label="Move up" class="btn sm icon ghost" data-act="obs-move" data-d="-1" data-sec="${k}" data-iid="${o.id}" title="Move up" ${i === 0 ? 'disabled' : ''}>↑</button><button aria-label="Move down" class="btn sm icon ghost" data-act="obs-move" data-d="1" data-sec="${k}" data-iid="${o.id}" title="Move down" ${i === d.obs.length - 1 ? 'disabled' : ''}>↓</button></span><button aria-label="Remove" class="btn sm icon ghost danger" data-act="sx-del" data-kind="obs" data-sec="${k}" data-iid="${o.id}" title="Remove">✕</button></div>
+    ${fmtArea(sxIn('obs', k, o, 'text', 'area', 'rows="3" placeholder="Observation — starts as a bullet; Tab for a second level"'))}
     ${lp.length ? `<div class="obs-ph">${lp.map((p) => `<button class="thumb" data-act="ph-open" data-id="${p.id}" title="${h(p.caption || photoNo(p))}">${photoFig(p, true)}<span>${photoNo(p)}</span></button>`).join('')}</div>` : ''}
     <div class="obs-acts"><button class="linkbtn" data-act="obs-rec" data-sec="${k}" data-iid="${o.id}">→ Make a recommendation</button></div></div></div>`; }).join('') || '<p class="muted">No observations yet. Add your own, or start from the typical items for this part of the tank.</p>';
   return `<div class="page">${secHead(k, 'Observations', 'Record what you saw. Rate each item; items rated poor are flagged on the Analysis and Recommendations pages. Link photos from the Photos page.')}
@@ -204,7 +206,7 @@ function viewAnalysis() {
   else if (k === 'froof' || k === 'flroof') body = roofAnalysisHTML(k);
   else if (k === 'nozzles') body = nozzleAnalysisHTML();
   else if (k === 'settle') body = `<section class="card"><p class="muted small">The full calculations, charts and tables are on the <button class="linkbtn" data-go="settle">Settlement survey</button> page.</p></section>`;
-  else if (k === 'found') body = `<section class="card"><h2>Foundation condition</h2>${(() => { const obs = secData('found').obs; return obs.length ? `<table class="grid small"><thead><tr><th>Item</th><th>Location</th><th>Condition</th><th>Observation</th></tr></thead><tbody>${obs.map((o) => `<tr><td>${h(o.item)}</td><td>${h(o.loc)}</td><td>${condChip(o.cond)}</td><td>${h(o.text)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No foundation observations yet.</p>'; })()}<p class="muted small">Foundation evaluation per API 653 4.5 (and Annex B for settlement). There are no thickness calculations for the foundation.</p></section>`;
+  else if (k === 'found') body = `<section class="card"><h2>Foundation condition</h2>${(() => { const obs = secData('found').obs; return obs.length ? `<table class="grid small"><thead><tr><th>Item</th><th>Location</th><th>Condition</th><th>Observation</th></tr></thead><tbody>${obs.map((o) => `<tr><td>${h(o.item)}</td><td>${h(o.loc)}</td><td>${condChip(o.cond)}</td><td>${fmtHTML(o.text)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No foundation observations yet.</p>'; })()}<p class="muted small">Foundation evaluation per API 653 4.5 (and Annex B for settlement). There are no thickness calculations for the foundation.</p></section>`;
   return `<div class="page wide">${secHead(k, 'Analysis', 'Calculated results and the findings that need action.')}${findingsBox(k)}${body}${assessCardHTML(k)}</div>`;
 }
 after['sec:an'] = () => {};
@@ -288,11 +290,19 @@ onAction({
       d[kind].push(...add); commit(); renderView(); renderNav(); toast(add.length ? `Added ${add.length} item${add.length > 1 ? 's' : ''}.` : 'The typical items are already there.'); return;
     }
   },
+  /* v3.42: move an observation up or down within its section (the numbers follow) */
+  'obs-move': async (el) => {
+    const list = secData(el.dataset.sec).obs, i = list.findIndex((x) => x.id === el.dataset.iid), j = i + +el.dataset.d;
+    if (i < 0 || j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    commit(); renderView();
+    setTimeout(() => document.querySelector(`[data-act="obs-move"][data-iid="${el.dataset.iid}"][data-d="${el.dataset.d}"]:not([disabled])`)?.focus(), 30);
+  },
   'obs-rec': async (el, id, e, act) => {
     {
       const k = el.dataset.sec, o = secData(k).obs.find((x) => x.id === el.dataset.iid); if (!o) return;
       const ph = S.photos.find((p) => p.obs === o.id);
-      secData(k).recs.push(newRec({ finding: [o.item, o.text].filter(Boolean).join(': '), loc: o.loc, priority: o.cond === 'poor' ? 'P3' : 'P4', photo: ph?.id || '', obs: o.id }));
+      secData(k).recs.push(newRec({ finding: [o.item, plainText(o.text)].filter(Boolean).join(': '), loc: o.loc, priority: o.cond === 'poor' ? 'P3' : 'P4', photo: ph?.id || '', obs: o.id }));
       numberDefs(S.job); commit(); go('recs:' + k); return;
     }
   },

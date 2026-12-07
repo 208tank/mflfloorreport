@@ -329,6 +329,9 @@ button.sug { border: 1px dashed var(--accent); background: none; color: var(--ac
 .grid.readings td.el .x { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 11px; }
 .grid.readings tr.crow td { background: var(--accent-soft); color: var(--ink); position: sticky; top: 38px; z-index: 1; }
 .grid.readings td { padding: 3px 6px; }
+/* v3.42: station columns centred, the reading box under its header (wide columns on a small tank left them apart) */
+.grid.readings th:not(:first-child), .grid.readings td:not(.el) { text-align: center; }
+.grid.readings tr.crow td { text-align: left; }
 .report .readings-rp td { padding: 2px 6px; font-size: 10px; } .report .readings-rp tr.crow td { background: #eef5f4; font-size: 10.5px; }
 .report b.bad { color: #b91c1c; }
 .grid.readings input { width: 70px; min-height: 28px; padding: 3px 6px; text-align: right; font-size: 13px; }
@@ -938,3 +941,13 @@ dialog.wide-dlg { max-width: 96vw; }
 .guide-page .tip { padding: 8px 12px; border-left: 3px solid var(--accent, #0f766e); background: var(--panel2); border-radius: 4px; }
 .guide-page .gd-go { font-weight: 600; }
 @media (max-width: 700px) { .guide-page .gd-toc ol { columns: 1; } }
+
+/* ---------------------------------------------------------------- formatted observation text (v3.42) */
+.tf-wrap { position: relative; }
+.tf-bar { display: flex; gap: 2px; margin: 4px 0 2px; }
+.tf-b { min-width: 28px; height: 24px; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); font: 600 12px/1 inherit; cursor: pointer; }
+.tf-b:hover { background: var(--accent-soft); border-color: var(--accent); }
+.tf-wrap textarea[data-fmt] { width: 100%; font-variant-numeric: tabular-nums; tab-size: 4; }
+.tf p { margin: 0 0 2px; }
+.obs-move { display: inline-flex; gap: 2px; }
+.obs-move .btn[disabled] { opacity: .3; }

@@ -1857,6 +1857,43 @@ export default {
     assert.deepEqual(page.errors, []);
     await page.context().close();
   },
+  async 'observations: bullets by default, numbers, two levels, toolbar; move up and down; printed as lists'({ browser, url, appPage }) {
+    const page = await appPage(browser, url);
+    await page.evaluate(() => window.tfi.go('obs:shell'));
+    await page.waitForSelector('[data-act="sx-add"][data-kind="obs"]');
+    const n0 = await page.$$eval('.obs-row', (r) => r.length);
+    await page.click('[data-act="sx-add"][data-kind="obs"]'); await page.click('[data-act="sx-add"][data-kind="obs"]');
+    await page.waitForFunction((n) => document.querySelectorAll('.obs-row').length === n + 2, n0);
+    const last = page.locator('.obs-row').last(), ta = last.locator('textarea[data-fmt]');
+    await ta.click();
+    await page.keyboard.type('Pitting at course 1'); await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab'); await page.keyboard.type('max 0.040 in'); await page.keyboard.press('Enter');
+    await page.keyboard.press('Shift+Tab'); await page.keyboard.type('Coating failed'); await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+    await page.keyboard.type('Actions'); await page.keyboard.press('Enter'); await page.keyboard.type('Blast and recoat');
+    await page.keyboard.press('Shift+ArrowUp'); // select the last two lines
+    await last.locator('[data-act="tf"][data-op="num"]').click();
+    await page.keyboard.press('End'); await page.keyboard.press('Enter'); await page.keyboard.press('Tab'); await page.keyboard.type('Within 12 months');
+    await last.locator('input[data-f="item"]').click();
+    const v = await ta.inputValue();
+    assert.equal(v, '• Pitting at course 1\n    ◦ max 0.040 in\n• Coating failed\n1. Actions\n2. Blast and recoat\n    2.1 Within 12 months');
+    await page.waitForTimeout(300);
+    const stored = await page.evaluate(async () => { const { secData } = await import('./js/app/state.js'); return secData('shell').obs.at(-1)?.text; });
+    assert.equal(stored, v, 'saved to the job');
+    // move: the last observation goes up one, then back
+    const ids = () => page.$$eval('.obs-row [data-act="obs-move"][data-d="1"]', (b) => b.map((x) => x.dataset.iid));
+    const before = await ids();
+    await page.click(`.obs-row [data-act="obs-move"][data-d="-1"][data-iid="${before.at(-1)}"]`);
+    await page.waitForFunction((id) => [...document.querySelectorAll('.obs-row [data-act="obs-move"][data-d="1"]')].at(-2)?.dataset.iid === id, before.at(-1));
+    assert.equal(await page.locator('.obs-row').first().locator('[data-act="obs-move"][data-d="-1"]').isDisabled(), true);
+    await page.click(`.obs-row [data-act="obs-move"][data-d="1"][data-iid="${before.at(-1)}"]`);
+    await page.waitForFunction((ids) => JSON.stringify([...document.querySelectorAll('.obs-row [data-act="obs-move"][data-d="1"]')].map((x) => x.dataset.iid)) === JSON.stringify(ids), before);
+    // report: nested list and paragraph numbers
+    await page.evaluate(() => window.tfi.go('report')); await page.waitForSelector('.report .floormap');
+    const r = await page.$eval('.report', (e) => { const ul = [...e.querySelectorAll('ul.tf-ul')].find((u) => u.textContent.includes('Pitting at course 1')); return { li: ul?.querySelectorAll(':scope > li').length, sub: ul?.querySelector('ul.tf-ul2 li')?.textContent, n: [...e.querySelectorAll('.tf-n2 .tf-no')].map((x) => x.textContent) }; });
+    assert.deepEqual(r, { li: 2, sub: 'max 0.040 in', n: ['2.1'] });
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  },
   async 'user guide: in the side menu with or without a job; contents, search and its buttons open the pages'({ browser, url, appPage }) {
     const page = await appPage(browser, url, { demo: false });
     const btn = page.locator('#nav [data-go="guide"]');

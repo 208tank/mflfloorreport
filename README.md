@@ -7,6 +7,18 @@ drawing, the API 653 bottom minimum remaining thickness (MRT) calculation, and a
 Plain HTML, CSS and JavaScript modules. No build step, no server, no external libraries — it runs
 from GitHub Pages and keeps working with no connection once opened.
 
+## Observation lists and ordering, roll-out and Shell UT fixes (v3.42.0)
+
+- **Observation text formatting**: bullets by default, numbered paragraphs, two levels of each (• / ◦ and 1. / 1.1).
+  Toolbar buttons above each observation (and small-tank item comments), Tab / Shift+Tab to change level, Enter to
+  continue the list. Stored as plain text, so older jobs and exports are unchanged; printed as lists in the report
+  (`js/textfmt.js`, `js/app/textfmt-ui.js`).
+- **Move observations** up or down within their section with the ↑ ↓ buttons.
+- **Shell roll-out**: plates that wrap past 360° (e.g. one plate per course with a half-plate stagger) were drawn
+  twice, overhanging both ends, so alternate courses looked like two plates. The roll-out now runs 0–360° with the
+  wrapping plate cut at the ends and labelled once.
+- **Shell UT grid**: reading boxes are centred under their station headers (wide columns on small tanks left them apart).
+
 ## Header logo ready before printing (v3.41.1)
 
 The page header's logo is a CSS image that the browser only asks for when printing starts, so a print preview could be
@@ -1183,8 +1195,8 @@ The **Shell UT** page records shell thickness readings:
   are red; each course shows its minimum, % loss against nominal and OK / Below t-min. Readings
   are stored by station angle and elevation, so changing the pattern keeps readings already taken.
 - **Shell roll-out** — drawn like a fabrication drawing: the shell unwrapped from 0° to 360°
-  looking from outside, each course drawn as **whole plates** with circled plate numbers (plates that
-  cross 0°/360° overhang both ends), UT station lines with the angle circled at the top,
+  looking from outside, each course drawn as **whole plates** with circled plate numbers (since v3.42 a plate that
+  crosses 0°/360° is drawn cut at both ends and numbered once), UT station lines with the angle circled at the top,
   arc-length dimensions between stations along the top, course and overall height dimensions on
   the right, the circumference along the bottom (ft-in to 1/32" with [mm]), and shell nozzles as
   symbols at their angle and elevation with hexagon tags (manways as double circles). Drawn to

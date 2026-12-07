@@ -204,18 +204,28 @@ export function dimText(mm, job) {
 }
 
 /** Every plate rectangle that shows between 0° and 360° (a plate crossing 0°/360° is drawn whole at both ends). */
+/**
+ * The plates of a course as drawn: the shell from 0° to 360°, a plate that crosses 0° cut there into its two parts
+ * (v3.42; drawing it whole at both ends made one or two plates a course look like more). Each plate is numbered
+ * once, in its larger part (label: true).
+ */
 function visiblePlates(cp) {
   const out = [];
-  for (const p of cp.plates) for (const k of [-1, 0, 1]) {
-    const a0 = p.a0 + k * 360, a1 = p.a1 + k * 360;
-    if (a1 > 1e-6 && a0 < 360 - 1e-6) out.push({ ...p, a0, a1 });
+  for (const p of cp.plates) {
+    const parts = [];
+    for (const k of [-1, 0, 1]) {
+      const a0 = Math.max(0, p.a0 + k * 360), a1 = Math.min(360, p.a1 + k * 360);
+      if (a1 - a0 > 1e-6) parts.push({ ...p, a0, a1 });
+    }
+    const big = parts.reduce((m, q) => (q.a1 - q.a0 > m.a1 - m.a0 ? q : m), parts[0]);
+    for (const q of parts) out.push({ ...q, label: q === big });
   }
   return out;
 }
 
 /**
  * Shell roll-out in the style of a fabrication drawing: the shell unwrapped from 0° to 360° looking
- * from outside, each course drawn as whole plates (plates that cross 0°/360° overhang both ends),
+ * from outside, each course drawn as its plates from 0° to 360° (a plate crossing 0° is cut there, v3.42),
  * UT station lines with the angle in a circle at the top, arc-length dimensions between stations,
  * course and overall height dimensions on the right, the circumference along the bottom, and shell
  * nozzles with hexagon tags. Drawn to scale; very wide, short shells get their height stretched.
@@ -255,7 +265,7 @@ export function rolloutSVG(job, opts = {}) {
       const r = Math.min(10, hh / 3.2, (x1 - x0) / 3.2);
       let cx = (x0 + x1) / 2;
       if (stX.some((sx) => Math.abs(sx - cx) < r + 4)) { const alt = [cx + r * 2.2, cx - r * 2.2, cx + r * 3, cx - r * 3].find((v) => v - r > x0 + 2 && v + r < x1 - 2 && !stX.some((sx) => Math.abs(sx - v) < r + 4)); if (alt !== undefined) cx = alt; }
-      if (r >= 5) o.push(`<circle cx="${f1(cx)}" cy="${f1((y0 + y1) / 2)}" r="${f1(r)}" class="ro-pc"/><text x="${f1(cx)}" y="${f1((y0 + y1) / 2 + r * 0.36)}" text-anchor="middle" font-size="${f1(r * 1.05)}" class="ro-pn">${p.no}${p.closure ? '*' : ''}</text>`);
+      if (r >= 5 && p.label) o.push(`<circle cx="${f1(cx)}" cy="${f1((y0 + y1) / 2)}" r="${f1(r)}" class="ro-pc"/><text x="${f1(cx)}" y="${f1((y0 + y1) / 2 + r * 0.36)}" text-anchor="middle" font-size="${f1(r * 1.05)}" class="ro-pn">${p.no}${p.closure ? '*' : ''}</text>`);
     }
     o.push(`<text x="${f1(Math.min(...vis[i].map((p) => X(p.a0))) - 6)}" y="${f1((y0 + y1) / 2 + 4)}" text-anchor="end" font-size="10" class="ro-cn">C${c.no}</text>`);
   });

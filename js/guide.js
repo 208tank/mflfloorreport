@@ -7,7 +7,7 @@
 // Text is written as HTML. [[view|Label]] becomes a button that opens that page when a job is open (plain bold text
 // otherwise). Keep sentences short and plain: this guide is shared with field crews.
 
-export const GUIDE_VERSION = '3.41.1';
+export const GUIDE_VERSION = '3.42.0';
 export const GUIDE_URL = 'https://208tank.github.io/mflfloorreport/';
 
 export const GUIDE = [
@@ -89,6 +89,7 @@ or without a connection once it has been opened.</p>
 <li>Read the results: RT, MRT and the maximum O<sub>r</sub> for bottom, annular and critical zone, and the warnings under them. The <i>Floor UT readings</i> line lists any UT reading below the minimum.</li>
 <li><b>Repairs</b>: indications on <i>Auto</i> are marked for repair worst-first until the rest pass, and get a 12 × 12 in patch (tombstone patches in the critical zone). Set <i>Repair = Yes / No</i> on an indication to override.</li>
 <li>Each part of the tank has <b>Observations</b> (with <i>Add typical items</i>), <b>Photos</b> (annotate with arrows, circles and text) and <b>Recommendations</b>: add the <i>Suggested from the analysis</i> items with one click, or write your own. Tick <i>Deficiency</i> for anything the client must track; they collect on [[defs|Deficiencies]].</li>
+<li>Observation text starts as a bullet. Use the small toolbar (• bullets, 1. numbers, ⇤ ⇥ level, ¶ plain text) or the keys: <b>Tab</b> / <b>Shift+Tab</b> for the second level and back, <b>Enter</b> for the next item, Enter on an empty item to stop the list. Both bullets and numbers go two levels (1., 1.1) and print as lists in the report. The ↑ ↓ arrows move an observation up or down within its section.</li>
 <li>[[summary|Executive summary]]: use the <i>Draft</i> buttons for a first version of the scope and findings, then edit.</li>
 </ol>
 <p class="tip"><b>Tip:</b> a result marked <i>Provisional</i> rests on MFL estimates: prove those indications up before the report goes out.</p>` },
@@ -96,7 +97,7 @@ or without a connection once it has been opened.</p>
   { id: 'other', title: 'The rest of the tank', html: `
 <p>Each part of the tank has the same pages: NDE (methods and readings), Observations, Photos, Analysis and Recommendations.</p>
 <ul>
-<li><b>Shell</b> → [[shell|Shell UT]]: courses, UT stations and reading elevations; Tab moves across, Enter moves up a station. The shell roll-out and the API 653 §4.3.3 evaluation follow.</li>
+<li><b>Shell</b> → [[shell|Shell UT]]: courses, UT stations and reading elevations; Tab moves across, Enter moves up a station. The shell roll-out (0–360°; a plate that runs past 360° is drawn cut at the ends, numbered once) and the API 653 §4.3.3 evaluation follow.</li>
 <li><b>Fixed roof</b> → [[roofF|Fixed roof UT]]: points by angle and distance from the centre, or click <i>+ Point on plan</i>.</li>
 <li><b>Floating roof</b> → [[roofL|Deck & pontoons]] (five readings per deck plate, pontoon condition) and [[seal|Rim seal]] (gap survey against US EPA / Canadian limits).</li>
 <li><b>Nozzles</b> → [[nozzles|Nozzle UT]]: neck readings at 12, 3, 6 and 9 o'clock.</li>
