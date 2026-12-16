@@ -1,5 +1,6 @@
 // Floor map: the drawing, zoom and selection, datums, the side panel and its editors for indications,
 // features, plates and nozzles, and the indication editor dialog (refactoring step 12).
+import { dragEnd, dragMove, dragStart, freeEditOpts, freeHover, freeSideHTML, isFree } from './freelayout.js';
 import { byNo, COATING, FT_TYPES, nextMark, NZ_TYPES, REPAIR_METHOD, RESULT_OPTS, S, UT_METHOD, VT_COND } from '../app/state.js';
 import { field, readInput } from '../app/fields.js';
 import { lockedNow } from '../app/lock.js';
@@ -33,6 +34,7 @@ function viewMap() {
         <button class="btn sm${S.mode === 'feature' ? ' on' : ''}" data-act="mode" data-mode="feature" title="Click the map to add a floor feature">+ Feature</button>
         <button class="btn sm${S.mode === 'nozzle' ? ' on' : ''}" data-act="mode" data-mode="nozzle" title="Click at the shell to add a nozzle at that angle">+ Nozzle</button>
         <button class="btn sm${S.mode === 'utarea' ? ' on' : ''}" data-act="mode" data-mode="utarea" title="Click the map to add a UT area centred there (readings on Floor → UT readings)">+ UT area</button>
+        ${isFree() ? `<button class="btn sm${S.mode === 'layout' ? ' on' : ''}" data-act="mode" data-mode="layout" title="Move, size and add plates of the free layout">Edit layout</button>` : ''}
         <button class="btn sm${S.mode === 'datum' ? ' on' : ''}" data-act="mode" data-mode="datum" title="Click inside a plate, in the corner the X/Y was measured from (D)">Set datum <kbd>D</kbd></button>
         <select id="ftType" class="sm" title="Feature type">${FT_TYPES.map(([k, v]) => `<option value="${k}" ${S.ftType === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
       </div>
@@ -59,7 +61,7 @@ function refreshLayers() {
 }
 
 const afterMap = () => {
-  S.mapCtl = new MapController($('#mapbox'), { onClick: mapClick, onHover: mapHover, rerender: drawMap });
+  S.mapCtl = new MapController($('#mapbox'), { onClick: mapClick, onHover: (fp) => { mapHover(fp); freeHover(fp); }, rerender: drawMap, dragStart, dragMove, dragEnd });
   if (S.vb && S.vbR === S.layout.R) { S.mapCtl.vb = S.vb; S.mapCtl.r = S.layout.R; }
   const orig = S.mapCtl.setVB.bind(S.mapCtl);
   S.mapCtl.setVB = (vb) => { orig(vb); S.vb = vb; S.vbR = S.layout.R; };
@@ -77,11 +79,11 @@ export function drawMap() {
     showDatums: S.showDatums || S.mode === 'datum', datumFocus: focusPlate(),
     showNozzles: layerOn('showNozzles') || S.mode === 'nozzle', showFeatures: layerOn('showFeatures') || S.mode === 'feature', // adding one shows its layer
     showInds: layerOn('showInds') || S.mode === 'add' || S.mode === 'place',
-    floorOf: (ft) => itemFloor(S.layout, ft)
+    floorOf: (ft) => itemFloor(S.layout, ft), freeEdit: freeEditOpts()
   });
   box.dataset.mode = S.mode;
   S.mapCtl?.afterRender();
-  const hint = { nozzle: 'Click at the shell where the nozzle is — its angle is taken from the click · Esc to stop', datum: 'Click inside a plate, in the corner the X/Y was measured from · Esc to stop', select: '', add: 'Click a plate to place an indication · Shift-click to keep adding · Esc to stop', feature: 'Click to place the feature · Esc to stop', utarea: 'Click a plate at the centre of the UT area · Shift-click to keep adding · Esc to stop', place: 'Click the map to set this indication\'s location · Esc to cancel' }[S.mode];
+  const hint = { layout: 'Drag plates — they snap to the plates around them · drag an edge of the selected plate to size it · Shift-click to select several · Esc to clear', nozzle: 'Click at the shell where the nozzle is — its angle is taken from the click · Esc to stop', datum: 'Click inside a plate, in the corner the X/Y was measured from · Esc to stop', select: '', add: 'Click a plate to place an indication · Shift-click to keep adding · Esc to stop', feature: 'Click to place the feature · Esc to stop', utarea: 'Click a plate at the centre of the UT area · Shift-click to keep adding · Esc to stop', place: 'Click the map to set this indication\'s location · Esc to cancel' }[S.mode];
   const mh = $('#modeHint'); if (mh) mh.textContent = hint || '';
 }
 
@@ -107,6 +109,7 @@ function mapHover(fp) {
 
 function mapClick(fp, hit) {
   if (!fp) return;
+  if (S.mode === 'layout') return; // the free layout editor handles its own clicks (views/freelayout.js)
   const p = plateAt(S.layout, fp.x, fp.y);
   if (S.mode === 'nozzle') {
     const ang = Math.round(angleOf(fp.x, fp.y) * 2) / 2 % 360;
@@ -196,6 +199,7 @@ const curInd = () => S.job?.indications.find((i) => i.id === S.sel);
 
 export function renderSide(focusFirst) {
   const side = $('#side'); if (!side) return;
+  if (S.mode === 'layout' && isFree()) { side.innerHTML = freeSideHTML(); return; } // v3.49: the free layout editor
   if (S.sel && curInd()) side.innerHTML = indEditor(curInd(), 'side');
   else if (S.selNozzle) side.innerHTML = nozzleEditor();
   else if (S.selFeature) side.innerHTML = featureEditor();
@@ -413,12 +417,15 @@ function rerenderEditor(el) {
 }
 
 export function setMode(m) {
+  const prev = S.mode;
   if (m === 'place' && !S.sel) m = 'select';
+  if (m === 'layout' && !isFree()) m = 'select';
   if (lockedNow()) m = 'select'; // a Complete job: look and select only
   S.mode = m;
   if ((m === 'add' || m === 'place') && !S.showInds) { S.showInds = true; refreshLayers(); } // don't add an indication you can't see
   $$('[data-act="mode"]').forEach((b) => b.classList.toggle('on', b.dataset.mode === m || (m === 'place' && b.dataset.mode === 'add')));
   drawMap();
+  if (m === 'layout' || prev === 'layout') renderSide();
 }
 
 function zoomToInd() {
@@ -634,6 +641,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if ($('#dlg').open || $('#confirmDlg').open) return;
     if (S.view === 'map') {
+      if (S.mode === 'layout' && S.freeSel?.size) { S.freeSel.clear(); drawMap(); renderSide(); return; }
       if (S.mode !== 'select') { setMode('select'); return; }
       if (typing) { e.target.blur(); return; }
       if (S.sel || S.selPlate || S.selFeature || S.selNozzle) { S.sel = S.selPlate = S.selFeature = S.selNozzle = null; drawMap(); renderSide(); }

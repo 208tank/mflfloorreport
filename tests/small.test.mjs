@@ -46,7 +46,7 @@ test('S1: step 6 keeps existing jobs on the full report and changes nothing they
   assert.ok(!raw.template);
   const before = JSON.stringify(raw), out = migrate(raw, { log });
   assert.equal(JSON.stringify(raw), before, 'the stored job is not changed');
-  assert.deepEqual(log.map((l) => l.to), [6, 7, 8, 9, 10, 11]);
+  assert.deepEqual(log.map((l) => l.to), [6, 7, 8, 9, 10, 11, 12]);
   assert.equal(out.template, 'full');
   assert.equal(isSmall(out), false);
   assert.deepEqual(out.small.items, {});

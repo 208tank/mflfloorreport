@@ -7,6 +7,39 @@ drawing, the API 653 bottom minimum remaining thickness (MRT) calculation, and a
 Plain HTML, CSS and JavaScript modules. No build step, no server, no external libraries — it runs
 from GitHub Pages and keeps working with no connection once opened.
 
+## Free floor layout — drag, snap and size plates (v3.49.0, schema 12)
+
+Floors that mix vertical and horizontal plates (bands of vertical plates with horizontal sketch plates stacked beside
+them, ragged band ends, replaced sections — e.g. a Silverwing map numbered row/plate) can't be described by the row
+builders, whose rows are strips of plates laid lengthwise. **Tank setup → Layout method → Free layout** makes every
+bottom plate its own rectangle (`layout.free = [{ id, x0, y0, w, h, row, no, label }]`, floor mm; `js/freelayout.js`):
+
+- **Start**: choosing Free layout copies the layout as drawn, with the same plate keys, rectangles, labels and datum
+  corners, so indications, features and plate settings stay exactly where they were (tested on four fixtures:
+  positions and the API 653 results are identical). Choosing another method keeps the free plates for later;
+  *Start again from the automatic grid* replaces them.
+- **Floor map → Edit layout**: drag a plate (or several, Shift-click) — every edge snaps to the edges of the plates
+  around it and the centre lines within 10 screen pixels, so corners meet corners; drag an edge of the selected plate
+  to size it (snapping too); the panel sets row / plate number, label, position and size exactly, rotates 90°, adds the
+  same plate above / below / left / right, deletes. **+ Band** adds n vertical plates side by side or n horizontal plates
+  stacked, numbered row/plate; **Number them** numbers a selection in reading order. Keys: arrows nudge 1 in / 25 mm
+  (Shift: 1 ft / 300 mm), R rotates, Delete removes, Ctrl+Z undoes (50 steps), Esc clears the selection.
+- **Labels**: *row/plate* (e.g. 9/14) when a plate has both numbers, else its label, else P1, P2 …; the plate editor's
+  label override still applies.
+- **Check**: floor covered (%), gaps (orange on the map, found on a 160 × 160 grid), overlaps (red), near misses (facing
+  edges less than 60 mm apart — a missed snap) and plates off the floor; also on the Tank setup card.
+- **Indications** move with their plate by default (the plate was misplaced); *Indications stay where they are on the
+  floor* re-assigns them to the plate now under them. Deleting a plate re-assigns its indications the same way;
+  anything left off every plate is reported.
+- Per-plate size / orientation overrides don't apply to free plates (a free plate is its own size). Plates past the
+  shell are cut to it, as before; the annular ring is unchanged.
+
+Also: the Floor map toolbar wraps instead of widening the map under the side panel. Data: schema 12 (job step 11 → 12
+adds nothing; `layout.free` starts empty). Checks: `tests/freelayout.test.mjs` (conversion keeps everything on four
+fixtures, the check finds gaps, overlaps, near misses and plates off the floor, snapping, edge resize, rotate, adjacent,
+bands and numbering); browser check "free layout" (converts the demo floor, drags a plate off and snaps it back exactly,
+resizes by an edge, undoes, adds a numbered band, nudges, deletes and undoes by keyboard).
+
 ## t-min and remaining life: the floor, with repair scenarios (v3.48.0, schema 11)
 
 The t-min page gains a **Floor — API 653 §4.4.5** card (**+ Add the floor**; *Remove the floor* keeps its data):
@@ -1641,6 +1674,7 @@ every limit is editable.
 | `js/quick.js`, `js/views/quick.js` | Quick start jobs (schema 9): the four tools, the job each makes, the Dashboard tiles and start form, Convert to full job |
 | `js/tmin.js`, `js/views/tmin.js`, `js/report/tmin.js` | t-min and remaining life (schema 10): calculations, the page, the calculation sheet |
 | `js/views/tilt.js`, `js/report/tilt.js` | Tilt and settlement quick start: the page and the evaluation sheet |
+| `js/freelayout.js`, `js/views/freelayout.js` | Free floor layout: the geometry (convert, snap, resize, bands, check) and the Floor map's Edit layout mode |
 | `js/report/floordwg.js` | Floor map DWG quick start: the drawing sheet report |
 | `js/views/small.js` | Small tank checklist screen and the Report card on Tank setup |
 | `js/report/small.js` | The small tank report: chapters in the template order (S3) |

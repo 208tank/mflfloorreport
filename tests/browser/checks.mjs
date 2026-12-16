@@ -906,17 +906,17 @@ export default {
     await page.evaluate(async () => { const { db } = await import('./js/db.js'); for (let i = 0; i < 150 && !(await db.getMeta('baseline:v4')); i++) await new Promise((r) => setTimeout(r, 100)); });
     await page.evaluate(() => window.tfi.go('jobs'));
     await page.click('[data-act="job-open"][data-id="demo-a"]');
-    await page.waitForFunction(() => window.tfi.job()?.id === 'demo-a' && window.tfi.job().schema === 11);
+    await page.waitForFunction(() => window.tfi.job()?.id === 'demo-a' && window.tfi.job().schema === 12);
     await page.waitForTimeout(800); // let the migrated job save
     const r = await page.evaluate(async () => {
       const { db } = await import('./js/db.js');
       const revs = await db.jobRevisions('demo-a'), log = await db.migrationLog(), stored = await db.getJob('demo-a');
       return { revs: revs.map((x) => [x.n, x.reason, x.note, x.schema, x.job]), jobLog: log.filter((m) => m.kind === 'job' && m.jobId === 'demo-a').map((m) => [m.from, m.to]), storedSchema: stored.schema };
     });
-    assert.deepEqual(r.revs.map((x) => x.slice(0, 4)), [[1, 'migration', 'Baseline at upgrade to the data integrity version', 1], [2, 'migration', 'Before migration from schema 1 to 11', 1]]);
+    assert.deepEqual(r.revs.map((x) => x.slice(0, 4)), [[1, 'migration', 'Baseline at upgrade to the data integrity version', 1], [2, 'migration', 'Before migration from schema 1 to 12', 1]]);
     assert.deepEqual(r.revs[1][4], before.jobs.find((j) => j.id === 'demo-a'), 'the revision holds the job exactly as stored before the migration');
-    assert.deepEqual(r.jobLog, [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 11]]);
-    assert.equal(r.storedSchema, 11);
+    assert.deepEqual(r.jobLog, [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 11], [11, 12]]);
+    assert.equal(r.storedSchema, 12);
     // opening it again adds no revision and no log entry
     const openVia = (id) => page.evaluate((i) => { window.tfi.go('jobs'); document.querySelector(`[data-act="job-open"][data-id="${i}"]`).click(); }, id);
     await openVia('demo-b');
@@ -1808,7 +1808,7 @@ export default {
     await page.waitForFunction(() => window.tfi.job()?.info?.tankId === 'QT-7' && window.__app.view === 'small');
     const j = await page.evaluate(() => window.tfi.job());
     assert.equal(j.quick, 'small'); assert.equal(j.template, 'small'); assert.equal(j.small.title, 'ins'); assert.equal(j.units, 'imperial');
-    assert.equal(j.tank.diameter, 3657.6); assert.equal(j.tank.height, 4876.8); assert.equal(j.status.stage, 'inspection'); assert.equal(j.schema, 11);
+    assert.equal(j.tank.diameter, 3657.6); assert.equal(j.tank.height, 4876.8); assert.equal(j.status.stage, 'inspection'); assert.equal(j.schema, 12);
     assert.equal(j.personnel[0]?.name, 'Q. Inspector');
     assert.match(await page.$eval('#jobTitle', (e) => e.textContent), /Quick · Small tank inspection/);
     // Dashboard: chip on the card; the Full / Quick filter
@@ -1929,6 +1929,66 @@ export default {
     await page.evaluate(() => window.tfi.go('report')); await page.waitForTimeout(600);
     const txt = await page.$eval('#reportRoot', (e) => e.textContent);
     assert.match(txt, /Floor repair scenarios at the target interval/); assert.match(txt, /Repair round 1/);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  },
+
+  async 'free layout: convert keeps the indications; drag snaps a plate back into place; edge resize, band, nudge, rotate, delete and undo'({ browser, url, appPage }) {
+    const page = await appPage(browser, url);
+    const before = await page.evaluate(async () => { const { itemFloor } = await import('./js/geometry.js'); return window.tfi.job().indications.map((i) => itemFloor(window.__app.layout, i)); });
+    await page.evaluate(() => window.tfi.go('setup'));
+    await page.selectOption('select[data-bind="layout.mode"]', 'free');
+    await page.waitForSelector('[data-act="fl-open"]');
+    const after = await page.evaluate(async () => { const { itemFloor } = await import('./js/geometry.js'); return window.tfi.job().indications.map((i) => itemFloor(window.__app.layout, i)); });
+    before.forEach((b, i) => { if (b) assert.ok(Math.hypot(b.x - after[i].x, b.y - after[i].y) < 0.2, 'indication stays put'); });
+    const nFree = await page.evaluate(() => window.tfi.job().layout.free.length);
+    assert.equal(nFree, await page.evaluate(() => window.__app.layout.plates.filter((p) => p.kind === 'floor').length));
+    await page.click('[data-act="fl-open"]');
+    await page.waitForFunction(() => window.__app.view === 'map' && window.__app.mode === 'layout' && document.querySelector('.fl-side'));
+    // a plate near the centre with no indications
+    const pick = await page.evaluate(() => { const j = window.tfi.job(), used = new Set(j.indications.map((i) => i.plate)); return j.layout.free.filter((p) => !used.has(p.id)).sort((a, b) => Math.hypot(a.x0 + a.w / 2, a.y0 + a.h / 2) - Math.hypot(b.x0 + b.w / 2, b.y0 + b.h / 2))[0]; });
+    const client = (x, y) => page.evaluate(([x, y]) => { const svg = document.querySelector('#mapbox svg'), pt = svg.createSVGPoint(); pt.x = x; pt.y = -y; const q = pt.matrixTransform(svg.getScreenCTM()); return { x: q.x, y: q.y }; }, [x, y]);
+    const drag = async (from, to) => { const a = await client(from.x, from.y), b = await client(to.x, to.y); await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 }); await page.mouse.move(b.x, b.y, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(250); };
+    const cur = () => page.evaluate((id) => window.tfi.job().layout.free.find((p) => p.id === id), pick.id);
+    const c0 = { x: pick.x0 + pick.w / 2, y: pick.y0 + pick.h / 2 };
+    await drag(c0, { x: c0.x + pick.w * 0.6, y: c0.y + 600 });
+    let p = await cur();
+    assert.ok(Math.abs(p.x0 - pick.x0) > 100, 'the plate moved');
+    assert.ok(await page.evaluate(() => window.__app.freeCheck.overlaps.length > 0), 'its new place overlaps a neighbour');
+    // drag it back close to where it was: it snaps exactly into place
+    const c1 = { x: p.x0 + p.w / 2, y: p.y0 + p.h / 2 };
+    await drag(c1, { x: c0.x + 15, y: c0.y - 12 });
+    p = await cur();
+    assert.equal(p.x0, pick.x0); assert.equal(p.y0, pick.y0);
+    assert.equal(await page.evaluate(() => window.__app.freeCheck.overlaps.length), 0);
+    // drag its top edge down 1 m: a gap opens; undo twice puts it back
+    await drag({ x: c0.x, y: pick.y0 + pick.h }, { x: c0.x, y: pick.y0 + pick.h - 1000 });
+    p = await cur(); assert.ok(Math.abs(p.h - (pick.h - 1000)) < 30, 'resized by its edge');
+    assert.ok(await page.evaluate(() => window.__app.freeCheck.gaps.length > 0));
+    await page.click('[data-act="fl-undo"]'); await page.waitForTimeout(150);
+    p = await cur(); assert.equal(p.h, pick.h);
+    // a band of six vertical plates, numbered row 5 from 2, selected; nudge it, rotate, delete, undo
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press('Escape'); // clears the selection, stays in Edit layout
+    await page.waitForSelector('[data-act="fl-band"]');
+    assert.equal(await page.evaluate(() => window.__app.mode), 'layout');
+    await page.fill('#flRow', '5'); await page.fill('#flFirst', '2');
+    await page.click('[data-act="fl-band"]'); await page.waitForTimeout(200);
+    const band = await page.evaluate(() => { const j = window.tfi.job(); return j.layout.free.filter((p) => window.__app.freeSel.has(p.id)); });
+    assert.equal(band.length, 6); assert.deepEqual(band.map((q) => `${q.row}/${q.no}`), ['5/2', '5/3', '5/4', '5/5', '5/6', '5/7']);
+    assert.ok(band.every((q) => q.h > q.w), 'vertical plates');
+    await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150);
+    const moved = await page.evaluate((id) => window.tfi.job().layout.free.find((q) => q.id === id).x0, band[0].id);
+    assert.ok(Math.abs(moved - band[0].x0 - 25.4) < 0.01, 'nudged 1 in');
+    const labels = await page.evaluate(() => window.__app.layout.plates.map((q) => q.label));
+    assert.ok(labels.includes('5/2') && labels.includes('5/7'));
+    await page.keyboard.press('Delete'); await page.waitForTimeout(200);
+    assert.equal(await page.evaluate(() => window.tfi.job().layout.free.length), nFree);
+    await page.keyboard.press('Control+z'); await page.waitForTimeout(200);
+    assert.equal(await page.evaluate(() => window.tfi.job().layout.free.length), nFree + 6);
+    // saved on the device
+    await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(async () => (await (await import('./js/db.js')).db.getJob(window.tfi.job().id)).layout.free.length), nFree + 6);
     assert.deepEqual(page.errors, []);
     await page.context().close();
   },
@@ -2352,7 +2412,7 @@ export default {
     assert.match(txt, /Approved by · Signature and date|P\. Approver/);
     // saved in the job
     const j = await page.evaluate(() => window.tfi.job());
-    assert.equal(j.schema, 11); assert.equal(j.docctl.approvedBy, 'P. Approver'); assert.equal(j.tank.src.opTemp, 'assumed');
+    assert.equal(j.schema, 12); assert.equal(j.docctl.approvedBy, 'P. Approver'); assert.equal(j.tank.src.opTemp, 'assumed');
     assert.ok(!('inspector' in j.info));
     assert.deepEqual(page.errors, []);
     await page.context().close();

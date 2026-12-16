@@ -16,10 +16,10 @@ test('quick: four tools in Dashboard order, each with a label and description', 
   assert.ok(QUICK.find((q) => q.k === 'small').ready);
 });
 
-test('quick: a new job is a full job; schema 11', () => {
+test('quick: a new job is a full job; schema 12', () => {
   const j = newJob();
   assert.equal(j.quick, ''); assert.equal(isQuick(j), false); assert.equal(quickOf(j), '');
-  assert.equal(SCHEMA, 11);
+  assert.equal(SCHEMA, 12);
 });
 
 test('quick: small tank job from the start dialog — ft converted to mm, small template, in progress', () => {

@@ -1,6 +1,6 @@
 {
  "migrated": {
-  "schema": 11,
+  "schema": 12,
   "calc": {
    "years": 25,
    "stprYears": null,
@@ -35021,7 +35021,8 @@
      "minAreaPct": 0,
      "mode": "grid",
      "rows": [],
-     "stackOff": 0
+     "stackOff": 0,
+     "free": []
     },
     "nPont": 32,
     "Dr": 36169.6

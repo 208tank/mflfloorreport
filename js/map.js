@@ -71,6 +71,29 @@ export function renderMapSVG(job, layout, opts = {}) {
   }
   out.push('</g>');
 
+  // v3.49: free layout editing — gaps, overlaps, the selection, its resize handles and the lines a drag snapped to
+  if (opts.freeEdit) {
+    const F = opts.freeEdit, rect = (r, cls) => `<rect x="${f(r.x0)}" y="${f(-r.y1)}" width="${f(r.x1 - r.x0)}" height="${f(r.y1 - r.y0)}" class="${cls}"/>`;
+    out.push(`<clipPath id="free-floor"><circle cx="0" cy="0" r="${f(layout.Ri)}"/></clipPath><g class="free-edit"><g clip-path="url(#free-floor)">`);
+    if (F.check) {
+      for (const g of F.check.gaps) out.push(rect(g, 'fgap'));
+      for (const o of F.check.overlaps) out.push(rect(o, 'fover'));
+    }
+    out.push('</g>'); // gaps and overlaps are only on the floor
+    const byId = new Map((F.plates || []).map((p) => [p.id, p]));
+    for (const id of F.sel || []) {
+      const p = byId.get(id); if (!p) continue;
+      out.push(`<rect x="${f(p.x0)}" y="${f(-(p.y0 + p.h))}" width="${f(p.w)}" height="${f(p.h)}" class="fsel" stroke-width="${f(s * 0.55)}" stroke-dasharray="${f(s * 1.6)} ${f(s * 0.8)}"/>`);
+    }
+    if (F.sel?.size === 1) {
+      const p = byId.get([...F.sel][0]);
+      if (p) for (const [x, y] of [[p.x0, p.y0 + p.h / 2], [p.x0 + p.w, p.y0 + p.h / 2], [p.x0 + p.w / 2, p.y0], [p.x0 + p.w / 2, p.y0 + p.h]]) out.push(`<rect x="${f(x - s * 1.1)}" y="${f(-y - s * 1.1)}" width="${f(s * 2.2)}" height="${f(s * 2.2)}" class="fhandle" stroke-width="${f(s * 0.3)}"/>`);
+    }
+    if (F.snap?.sx != null) out.push(`<line x1="${f(F.snap.sx)}" y1="${f(-R)}" x2="${f(F.snap.sx)}" y2="${f(R)}" class="fsnap" stroke-width="${f(s * 0.35)}"/>`);
+    if (F.snap?.sy != null) out.push(`<line x1="${f(-R)}" y1="${f(-F.snap.sy)}" x2="${f(R)}" y2="${f(-F.snap.sy)}" class="fsnap" stroke-width="${f(s * 0.35)}"/>`);
+    out.push('</g>');
+  }
+
   // shell & critical zone
   const czDist = +(job.calc?.czDist ?? 76.2);
   out.push(`<circle cx="0" cy="0" r="${f(R)}" class="shell" stroke-width="${f(s * 0.9)}"/>`);
@@ -296,6 +319,8 @@ export class MapController {
     const p = pt.matrixTransform(m.inverse());
     return { x: p.x, y: -p.y };
   }
+  /** Floor millimetres per screen pixel at the current zoom. */
+  mmPerPx() { const svg = this.svg; if (!svg) return 1; const r = svg.getBoundingClientRect(), vb = this.curVB(); return Math.max(vb[2] / (r.width || 1), vb[3] / (r.height || 1)); }
   curVB() { return (this.vb || this.svg.getAttribute('viewBox').split(/\s+/).map(Number)).slice(); }
   setVB(vb) { this.vb = vb; this.svg?.setAttribute('viewBox', vb.join(' ')); }
   zoom(factor, cx, cy) {
@@ -320,8 +345,13 @@ export class MapController {
     if (e.button !== 0 || !this.svg) return;
     if (e.pointerType === 'touch') {
       this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (this.pts.size === 2) { this.startPinch(); return; }
+      if (this.pts.size === 2) { if (this.edit) { this.h.dragEnd?.(null, e, false, true); this.edit = null; } this.startPinch(); return; }
       if (this.pts.size > 2) return;
+    }
+    // v3.49: a screen that edits what is under the pointer (the free floor layout) takes the drag instead of panning
+    if (this.h.dragStart) {
+      const fp = this.floorPt(e);
+      if (fp && this.h.dragStart(fp, e)) { this.edit = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false }; try { this.c.setPointerCapture(e.pointerId); } catch { /* */ } return; }
     }
     this.drag = { x: e.clientX, y: e.clientY, vb: this.curVB(), moved: false, id: e.pointerId };
   }
@@ -348,6 +378,10 @@ export class MapController {
     }
     const fp = this.floorPt(e);
     this.h.onHover?.(fp);
+    if (this.edit && e.pointerId === this.edit.id) {
+      if (!this.edit.moved && Math.hypot(e.clientX - this.edit.x, e.clientY - this.edit.y) < 3) return;
+      this.edit.moved = true; this.h.dragMove?.(fp, e); return;
+    }
     if (!this.drag) return;
     const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
     if (!this.drag.moved && Math.hypot(dx, dy) < 4) return;
@@ -362,6 +396,7 @@ export class MapController {
       if (!this.pts.size) { this.pinched = false; this.c.classList.remove('panning'); }
       this.drag = null; return; // lifting fingers after a pinch never counts as a tap
     }
+    if (this.edit && e.pointerId === this.edit.id) { const ed = this.edit; this.edit = null; this.h.dragEnd?.(this.floorPt(e), e, ed.moved, cancelled); return; }
     const d = this.drag; this.drag = null; this.c.classList.remove('panning');
     if (!d || d.moved || cancelled) return;
     const fp = this.floorPt(e);

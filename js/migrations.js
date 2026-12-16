@@ -126,7 +126,10 @@ export const JOB_STEPS = [
     run() { /* job.tmin starts empty (normalise fills it in); nothing existing changes */ } },
   { to: 11, name: 't-min tool: the floor by API 653 §4.4.5 with repair scenarios',
     notes: () => [],
-    run() { /* job.tmin.floor starts empty (normalise fills it in); nothing existing changes */ } }
+    run() { /* job.tmin.floor starts empty (normalise fills it in); nothing existing changes */ } },
+  { to: 12, name: 'Free floor layout: plates placed one by one (layout.free)',
+    notes: () => [],
+    run() { /* layout.free starts empty (defaultLayout); existing layouts are unchanged */ } }
 ];
 export const JOB_SCHEMA = JOB_STEPS.at(-1).to;
 

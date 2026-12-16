@@ -1009,3 +1009,25 @@ dialog.wide-dlg { max-width: 96vw; }
 .tm-sc .tm-chk .chk input { width: 16px; }
 .tm-tbl select[data-tfl] { width: 12em; }
 .tm-sc td, .tm-sc th { padding-left: 5px; padding-right: 5px; }
+
+/* Free floor layout editing (v3.49.0) */
+.floormap .free-edit .fgap { fill: rgba(234, 88, 12, .35); stroke: none; pointer-events: none; }
+.floormap .free-edit .fover { fill: rgba(185, 28, 28, .45); stroke: #b91c1c; stroke-width: 0; pointer-events: none; }
+.floormap .free-edit .fsel { fill: none; stroke: var(--accent); pointer-events: none; }
+.floormap .free-edit .fhandle { fill: #fff; stroke: var(--accent); pointer-events: none; }
+.floormap .free-edit .fsnap { stroke: #db2777; pointer-events: none; }
+.mapbox[data-mode="layout"] { cursor: default; }
+.mapbox[data-mode="layout"].on-plate { cursor: move; }
+.mapbox[data-mode="layout"].on-edge-x { cursor: ew-resize; }
+.mapbox[data-mode="layout"].on-edge-y { cursor: ns-resize; }
+.fl-side h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 14px 0 4px; }
+.fl-side .fl-check { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 12.5px; margin: 6px 0; }
+.fl-side .fl-check b.bad { color: var(--bad); } .fl-side .fl-check b.ok { color: var(--ok); }
+.fl-side .fl-adj { display: grid; grid-template-columns: repeat(3, auto); grid-template-rows: repeat(3, auto); gap: 4px; justify-content: start; margin: 6px 0; }
+.fl-side .fl-adj [data-side="up"] { grid-area: 1 / 2; } .fl-side .fl-adj [data-side="left"] { grid-area: 2 / 1; }
+.fl-side .fl-adj [data-side="right"] { grid-area: 2 / 3; } .fl-side .fl-adj [data-side="down"] { grid-area: 3 / 2; }
+.fl-side .fl-adj > span { display: none; }
+/* v3.49: a wide toolbar (Edit layout) must not widen the map under the side panel */
+.mapview { grid-template-columns: minmax(0, 1fr); }
+.maptools .seg { flex-wrap: wrap; }
+.main.view-map > .side { position: relative; z-index: 1; }

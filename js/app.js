@@ -11,6 +11,7 @@ import { renderHeader, showFileState } from './app/header.js';
 import { writeStageToFile } from './app/folder.js';
 import { changeStage } from './app/stage.js';
 import { measuredFromDrawing, rowsFromGrid } from './builder.js';
+import { freeFromLayout } from './freelayout.js';
 import { db, dbConfig } from './db.js';
 import { setPath } from './model.js';
 import { editionsFor, supplementsFor } from './tables.js';
@@ -44,6 +45,7 @@ import './views/audit.js';
 import './views/loaderpreview.js';
 import './views/guide.js';
 import './views/quick.js';
+import './views/freelayout.js';
 
 /* Test hooks (window.tfi is used by the automated tests; window.__app is handy in the console). */
 window.tfi = { go: (v) => go(v), zoom: (x, y, r) => { S.mapCtl?.focus(x, y, r); drawMap(); }, job: () => S.job, commit: () => { commit(); renderView(); } }; // used by the automated tests
@@ -71,6 +73,7 @@ onChange([
     if (path === 'layout.annN' && v !== null) v = Math.max(1, Math.round(v));
     const before = S.layout;
     if (path === 'layout.mode' && v === 'measured' && !(S.job.layout.mrows || []).length) S.job.layout.mrows = measuredFromDrawing(S.job);
+    if (path === 'layout.mode' && v === 'free' && !(S.job.layout.free || []).length) S.job.layout.free = freeFromLayout(S.layout); // v3.49: start from the layout as drawn, same plate keys
     setPath(S.job, path, v);
     if (path === 'layout.mode' && v === 'custom' && !(S.job.layout.rows || []).length) { recompute(); S.job.layout.rows = rowsFromGrid(S.job); }
     commit();

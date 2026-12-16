@@ -2,6 +2,8 @@
 // Floor coordinates (mm): origin at tank centre, +x right, +y up (toward 0°) on the drawing.
 // Angles are measured clockwise from 0° at the top of the drawing.
 
+import { cleanPlate, plateLabel } from './freelayout.js';
+
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
 
@@ -66,7 +68,8 @@ export function defaultLayout() {
     annular: false, annW: 609.6, annN: 24, annStart: 0, annPrefix: 'AN',
     scheme: 'letters', sep: '', seqPrefix: 'P', revRows: false, revPlates: false,
     refCorner: 'BL', minAreaPct: 0,
-    mode: 'grid', rows: [], stackOff: 0
+    mode: 'grid', rows: [], stackOff: 0,
+    free: [] // schema 12: the free layout's plates (freelayout.js), kept when another method is chosen
   };
 }
 
@@ -86,7 +89,8 @@ export function buildLayout(job, opts = {}) {
   // --- centre (sketch / rectangular) plates, generated in local u (along length) / v (across rows)
   const W = L.plateW, Lp = L.plateL;
   const clipCircle = circlePoly(Ri, 720);
-  if (L.mode === 'custom' || L.mode === 'measured') customPlates(L, Ri, clipCircle, plates);
+  if (L.mode === 'free') freePlates(L, clipCircle, plates);
+  else if (L.mode === 'custom' || L.mode === 'measured') customPlates(L, Ri, clipCircle, plates);
   else {
   const v0 = L.centerRow ? -W / 2 : 0;
   const kMin = Math.floor((-Ri - v0) / W) - 1, kMax = Math.ceil((Ri - v0) / W) + 1;
@@ -152,7 +156,7 @@ export function buildLayout(job, opts = {}) {
     const orient = o.orient === 'h' || o.orient === 'v' ? o.orient : null;
     p.std = { len: L.plateL, wid: L.plateW, orient: L.orient === 'v' ? 'v' : 'h' };
     p.size = { len: len ?? L.plateL, wid: wid ?? L.plateW, orient: orient ?? p.std.orient };
-    if (len || wid || (orient && orient !== p.std.orient)) {
+    if (L.mode !== 'free' && (len || wid || (orient && orient !== p.std.orient))) { // a free plate is its own size
       const g = p.rect;
       const w = p.size.orient === 'v' ? p.size.wid : p.size.len, hgt = p.size.orient === 'v' ? p.size.len : p.size.wid;
       const ax = c[1] === 'L' ? g.x0 : g.x1, ay = c[0] === 'B' ? g.y0 : g.y1;
@@ -320,6 +324,20 @@ function customPlates(L, Ri, clipCircle, out) {
         out.push(p);
       }
     }
+  });
+}
+
+/** Free layout (v3.49): each plate its own rectangle (freelayout.js), cut by the shell; keys are the plates' ids. */
+function freePlates(L, clipCircle, out) {
+  (Array.isArray(L.free) ? L.free : []).forEach((q, i) => {
+    const pl = cleanPlate(q); if (!pl) return;
+    const x0 = pl.x0, y0 = pl.y0, x1 = x0 + pl.w, y1 = y0 + pl.h;
+    const poly = clipToRect(clipCircle, x0, y0, x1, y1);
+    if (poly.length < 3) return;
+    const area = polyArea(poly); if (area < 1e3) return;
+    const bb = bbox(poly), full = pl.w * pl.h;
+    out.push({ key: pl.id, kind: 'floor', poly, bb, area, fullArea: full, cut: area < full * 0.999, free: pl, row: pl.row ?? 0, col: pl.no ?? i,
+      rect: { x0: Math.max(x0, bb.x0), y0: Math.max(y0, bb.y0), x1: Math.min(x1, bb.x1), y1: Math.min(y1, bb.y1) }, autoLabel: plateLabel(pl, i) });
   });
 }
 
