@@ -996,3 +996,16 @@ dialog.wide-dlg { max-width: 96vw; }
 .tl-tbl input { width: 8em; min-width: 0; }
 .tl-kv { margin-top: 12px; }
 .tl-kv th { width: 36%; }
+
+/* t-min: floor (v3.48.0) */
+.tm-h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 16px 0 4px; }
+.tm-sc td { vertical-align: top; }
+.tm-sc .tm-chk { display: flex; flex-direction: column; gap: 4px; }
+.tm-sc select + input { margin-top: 4px; }
+.tm-sc input[data-tfs="name"] { width: 9.5em; }
+.tm-sc select[data-tfs="rule"] { width: 10.5em; }
+.tm-sc input[data-tfs="below"] { width: 8em; display: block; }
+.tm-sc .tm-chk .chk { gap: 6px; max-width: 10em; }
+.tm-sc .tm-chk .chk input { width: 16px; }
+.tm-tbl select[data-tfl] { width: 12em; }
+.tm-sc td, .tm-sc th { padding-left: 5px; padding-right: 5px; }

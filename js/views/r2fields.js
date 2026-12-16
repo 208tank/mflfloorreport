@@ -12,6 +12,7 @@ import { SRC_FIELDS, SRC_OPTS } from '../sources.js';
 import { patchList } from '../patches.js';
 import { repairUnits, REPAIR_STATUSES } from '../report/floor.js';
 import { $, askConfirm } from '../ui.js';
+import { ENG_ASSESS } from '../sections.js';
 import { esc as h } from '../util.js';
 
 let seq = 0;
@@ -83,6 +84,7 @@ export function scopeCardHTML(k) {
 }
 
 export function assessCardHTML(k) {
+  if (!ENG_ASSESS) return ''; // v3.47: engineering assessments switched off (sections.js)
   return `<section class="card"><h2>Engineering assessment</h2>
     <p class="muted small">The engineer's assessment of this component, printed as an assessment (A) under the calculated results. Nothing is printed here unless it is entered.</p>
     <div class="fgrid">

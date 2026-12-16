@@ -7,7 +7,7 @@
 // Text is written as HTML. [[view|Label]] becomes a button that opens that page when a job is open (plain bold text
 // otherwise). Keep sentences short and plain: this guide is shared with field crews.
 
-export const GUIDE_VERSION = '3.46.0';
+export const GUIDE_VERSION = '3.48.0';
 export const GUIDE_URL = 'https://208tank.github.io/mflfloorreport/';
 
 export const GUIDE = [
@@ -72,6 +72,12 @@ or without a connection once it has been opened.</p>
 nominal t and <b>minimum reading</b>. t-min is calculated (§4.3.3.1); type a t-min only to override it. Leave <b>previous t</b> blank to
 work the corrosion rate from the nominal over the years in service; a previous reading needs the years since it was taken.</li>
 <li><b>Other components</b>: roof plates, nozzle necks, a patch — anything with a t-min you already know. Note where that t-min came from.</li>
+<li><b>Floor</b> (optional, <b>+ Add the floor</b>): the bottom by API 653 §4.4.5. Enter the bottom nominal t, the target interval
+Oᵣ, the limits (defaults shown) and whether the floor was MFL-scanned, then each pit or thin area: its area (bottom, annular or
+critical zone), the side of the loss and the remaining thickness. Compare <b>repair scenarios</b> side by side: no repairs,
+repair what fails at Oᵣ, or repair everything below a thickness, each with an optional lining (StPᵣ = 0) and CP / cause removed
+(UPᵣ = 0). Each shows the repairs, rates, MRT, remaining life and the next internal inspection (20 years at most, 30 with a
+release prevention barrier). Soil-side corrosion under a patch keeps its rate, as API 653 requires.</li>
 <li><b>Results</b>: the shortest remaining life, the UT thickness (§6.3.3.2) and external (§6.3.2.1) intervals with their due dates, and
 the maximum fill and hydrotest heights. The [[report|Report]] prints a short calculation sheet: results, then the working.</li>
 </ol>

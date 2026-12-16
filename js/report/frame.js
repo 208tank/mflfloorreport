@@ -4,6 +4,7 @@
 import { escText as h } from '../util.js';
 import { personName } from '../personnel.js';
 import { CALC_CSS } from './calcapp.js';
+import { ENG_ASSESS } from '../sections.js';
 
 /** Chapters in their default order (decided 15 Nov 2026: the plan's order; the user can reorder them). */
 export const CHAPTERS = [
@@ -295,7 +296,7 @@ export const FRAME_CSS = `
 
 /** The value-type key and abbreviations (front matter). Marks are applied to values from stage R6. */
 export function keyHTML() {
-  const rows = [['M', 'Measured', 'A reading taken on the tank and entered or loaded.'], ['C', 'Calculated', 'Worked out by the app from measured, entered and table values (e.g. remaining thickness from a UT reading, MRT, shell t-min, Smax, gap area).'], ['E', 'Estimated', 'An inferred or screening value, not a direct measurement (e.g. MFL % loss, remaining thickness from an MFL estimate, nominal − VT pit depth).'], ['O', 'Inspector observation', 'What the inspector saw and recorded.'], ['A', 'Engineering assessment', 'A judgement entered by the engineer.']];
+  const rows = [['M', 'Measured', 'A reading taken on the tank and entered or loaded.'], ['C', 'Calculated', 'Worked out by the app from measured, entered and table values (e.g. remaining thickness from a UT reading, MRT, shell t-min, Smax, gap area).'], ['E', 'Estimated', 'An inferred or screening value, not a direct measurement (e.g. MFL % loss, remaining thickness from an MFL estimate, nominal − VT pit depth).'], ['O', 'Inspector observation', 'What the inspector saw and recorded.'], ...(ENG_ASSESS ? [['A', 'Engineering assessment', 'A judgement entered by the engineer.']] : [])];
   const abbr = [['API', 'American Petroleum Institute'], ['CP', 'Cathodic protection'], ['CZ', 'Critical zone'], ['MFL', 'Magnetic flux leakage'], ['MRT', 'Minimum remaining thickness'], ['NDE', 'Non-destructive examination'], ['Oᵣ', 'Years to the next internal inspection'], ['RPB', 'Release prevention barrier'], ['RTbc / RTip', 'Minimum remaining thickness, soil side / product side'], ['StPr / UPr', 'Product-side / soil-side corrosion rate'], ['t-min', 'Minimum required thickness'], ['UT', 'Ultrasonic thickness testing'], ['VT', 'Visual testing']];
   return `<table class="grid small rp-key"><thead><tr><th>Mark</th><th>Value type</th><th>Meaning</th></tr></thead><tbody>${rows.map(([m, t, d]) => `<tr><td class="mk">${m}</td><td>${t}</td><td>${d}</td></tr>`).join('')}</tbody></table>
     <p class="note">Values without a mark are specified data (design, set-up and limits entered for the job) or labels. Calculated pass / fail results are compared with the limits configured in this job; they are not an engineering assessment.</p>

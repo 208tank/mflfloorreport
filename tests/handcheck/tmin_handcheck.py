@@ -137,6 +137,83 @@ for name, d in D.items():
         chk(P, f'{x["comp"]}: status', '' if act is None or tmin is None else 'low' if act < tmin - 1e-9 else 'ok', al['status'])
 
 
+# ---------------------------------------------------------------- floor (API 653 §4.4.5, repair scenarios)
+for name, d in D.items():
+    F = d['tmin'].get('floor') or {}
+    if not F.get('on'):
+        continue
+    P = name + ' floor'
+    T, C, lim = d['tank'], d['calc'], d['floorLimits']
+    metric = d['units'] == 'metric'
+    tu = 'mm' if metric else 'in'
+    ts = (lambda v: v) if metric else (lambda v: None if v is None else v / IN)
+    svc = D[name]['app']['svc']['years']
+    Or, thr = float(C['Or']), num(C.get('mflThresholdPct'))
+    tB = num(T['tBottom']); tA = num(T.get('tAnnular')) or tB
+    nom = {'bottom': tB, 'annular': tA if F.get('annular') else tB}
+    nom['critical'] = nom['annular'] if F.get('annular') else tB
+    base = 'annular' if F.get('annular') else 'bottom'
+    areas = ['bottom'] + (['annular'] if F.get('annular') else []) + (['critical'] if any(l['area'] == 'critical' for l in F['locs']) else [])
+    locs = []
+    for l in F['locs']:
+        a = l['area'] if l['area'] in nom and (l['area'] != 'annular' or F.get('annular')) else 'bottom'
+        loss = max(0.0, nom[a] - l['rem'])
+        locs.append(dict(id=l['id'], label=l['label'], area=a, rem=l['rem'], top=loss if l['side'] == 'ps' else 0.0, bot=loss if l['side'] == 'ss' else 0.0, limit=lim[a]))
+    for i, sc in enumerate(F['sc']):
+        app = d['floorApp']['scenarios'][i]
+        q = f'{sc["name"]}: '
+        thr_rate = max(nom['bottom'], nom['annular']) * thr / 100 / svc if F.get('mfl') and not sc['cp'] and thr and svc else 0.0
+
+        def rates(rep):
+            st = max([l['top'] / svc for l in locs if l['id'] not in rep] + [0.0])
+            up = max([l['bot'] / svc for l in locs] + [thr_rate])   # soil side under a patch keeps its rate
+            if sc['lining']:
+                st = 0.0
+            if sc['cp']:
+                up = 0.0
+            return st, up
+
+        rep = set()
+        if sc['rule'] == 'below' and sc.get('below'):
+            rep = {l['id'] for l in locs if l['rem'] < sc['below'] - 1e-9}
+        if sc['rule'] == 'target':
+            auto = []
+            while True:
+                k = sum(rates(rep))
+                fails = [(l['rem'] - Or * k - l['limit'], l) for l in locs if l['id'] not in rep and l['rem'] - Or * k - l['limit'] < -1e-9]
+                if not fails:
+                    break
+                w = min(fails, key=lambda x: x[0])[1]
+                rep.add(w['id']); auto.append(w)
+            def passes(rset):
+                k = sum(rates(rset))
+                return all(l['id'] in rset or l['rem'] - Or * k - l['limit'] >= -1e-9 for l in locs)
+            for w in sorted(auto, key=lambda l: -l['rem']):
+                rep.discard(w['id'])
+                if not passes(rep):
+                    rep.add(w['id'])
+        st, up = rates(rep); K = st + up
+        chk(P, q + 'repaired', ','.join(sorted(l['label'] for l in locs if l['id'] in rep)), ','.join(sorted(l['label'] for l in app['repaired'])))
+        chk(P, q + 'StPr', ts(st), ts(app['StPr']), tu + '/yr')
+        chk(P, q + 'UPr', ts(up), ts(app['UPr']), tu + '/yr')
+        life = math.inf
+        for ak in areas:
+            un = [l for l in locs if l['id'] not in rep and (l['area'] == ak or (l['area'] == 'critical' and ak == base))]
+            RT = min([nom[ak]] + [l['rem'] for l in un]) if un else nom[ak]
+            MRT = RT - Or * K
+            orm = max(0.0, (RT - lim[ak]) / K) if K > 0 else (math.inf if RT >= lim[ak] - 1e-9 else 0.0)
+            aa = next(a for a in app['areas'] if a['k'] == ak)
+            chk(P, q + f'{ak} RT', ts(RT), ts(aa['RT']), tu)
+            chk(P, q + f'{ak} MRT at Or', ts(MRT), ts(aa['MRT']), tu)
+            chk(P, q + f'{ak} largest Or', orm, aa['OrMax'], 'yr')
+            life = min(life, orm)
+        chk(P, q + 'remaining life', life, app['life'], 'yr')
+        cap = 30 if d.get('rpb') else 20
+        iv = min(cap, life)
+        chk(P, q + 'next internal (§6.4.2.2.1)', iv, app['interval'], 'yr')
+        chk(P, q + 'due date', add_years(d['inspDate'], iv), app['due'])
+
+
 def show(v):
     if v is None:
         return '—'
@@ -149,7 +226,7 @@ def show(v):
 
 ok = sum(1 for r in rows if r[5])
 lines = ['# t-min and remaining life hand check (v3.44)', '',
-         'Independent recalculation of the t-min fixtures (`tests/tmin/tmin-imperial.json`, `tests/tmin/tmin-metric.json`) by `tmin_handcheck.py` from the raw inputs, compared with the app (`js/tmin.js`). Allowable stresses and joint efficiencies are taken from the app as inputs (table lookups).', '',
+         'Independent recalculation of the t-min fixtures, including the floor repair scenarios (API 653 §4.4.5), (`tests/tmin/tmin-imperial.json`, `tests/tmin/tmin-metric.json`) by `tmin_handcheck.py` from the raw inputs, compared with the app (`js/tmin.js`). Allowable stresses, joint efficiencies and the floor area limits are taken from the app as inputs (table lookups and the §4.4.5.4 / §4.4.6 rules, checked in R5).', '',
          f'**{ok} of {len(rows)} values agree.**', '',
          '| Fixture | Quantity | Hand | App | Unit | |', '|---|---|---|---|---|---|']
 for p, q, hv, av, u_, k in rows:

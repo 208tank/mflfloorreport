@@ -4,7 +4,7 @@
 import { calState, EQ_LABEL, EQ_TYPES, equipName, equipUse, useByMethod } from '../equipment.js';
 import { certState, ROLE_LABEL } from '../personnel.js';
 import { SRC_LABEL } from '../sources.js';
-import { allDefs, findings, SECTIONS, STATUS_TEXT } from '../sections.js';
+import { allDefs, ENG_ASSESS, findings, SECTIONS, STATUS_TEXT } from '../sections.js';
 import { inScope } from '../registry.js';
 import { hasFixed, hasFloating, ROOF_TYPES } from '../roof.js';
 import { coursesWithElev, shellHeight } from '../shell.js';
@@ -21,7 +21,7 @@ export const remMark = (a) => (!a?.src ? '' : a.src === 'UT' ? vm('C') : vm('E')
 /** Calculated result box (R6): what the calculation found, against its limit, and where the working is. */
 export const resultBox = (lines, appendix, cls = '') => `<div class="rbox ${cls}"><span class="vk">Calculated result${vm('C')}</span>${lines.filter(Boolean).map((l) => `<div>${l}</div>`).join('')}${appendix && [].concat(appendix).length ? `<small>Working: ${[].concat(appendix).length > 1 ? 'appendices' : 'appendix'} ${[].concat(appendix).map((x) => `“${escText(x)}”`).join(' and ')}.</small>` : ''}</div>`;
 /** Engineering assessment box (R6): the engineer's words as entered, or a plain statement that there are none. */
-export const assessBox = (a, what = '') => (a?.text
+export const assessBox = (a, what = '') => (!ENG_ASSESS ? '' : a?.text
   ? `<div class="abox"><span class="vk">Engineering assessment${vm('A')}${what ? ' — ' + escText(what) : ''}</span>${escText(a.text).replace(/\n/g, '<br>')}${a.by || a.date ? `<small>${escText([a.by, a.date].filter(Boolean).join(', '))}</small>` : ''}</div>`
   : `<div class="abox none"><span class="vk">Engineering assessment${vm('A')}${what ? ' — ' + escText(what) : ''}</span>No engineering assessment entered.</div>`);
 export const vm = (k) => `<sup class="vm" title="${{ M: 'Measured', C: 'Calculated', E: 'Estimated', O: 'Inspector observation', A: 'Engineering assessment' }[k]}">${k}</sup>`;
@@ -34,7 +34,9 @@ export function execCh({ job, layout, calc, N }) {
   const secs = SECTIONS.filter((s) => inScope(job, s.key));
   const who = [S2.assessBy, S2.assessDate].filter(Boolean).join(', ');
   const scopeLine = `API 653 inspection of tank ${h(I.tankId || '—')}${I.site ? ' at ' + h(I.site) : ''}${I.client ? ' for ' + h(I.client) : ''}${I.inspDate ? ', ' + h(I.inspDate) : ''}. Components in scope: ${h(secs.map((s) => s.label).join(', ') || '—')}.`;
-  const verdict = S2.condition
+  const A = ENG_ASSESS ? vm('A') : ''; // v3.47: no engineering assessment mark while assessments are switched off
+  const verdict = !ENG_ASSESS ? (S2.condition ? `<div class="verdict ${/Not fit|Further/.test(S2.condition) ? 'bad' : /repairs/.test(S2.condition) ? 'warn' : 'ok'}"><span class="vk">Overall condition</span>${h(S2.condition)}</div>` : '')
+    : S2.condition
     ? `<div class="verdict ${/Not fit|Further/.test(S2.condition) ? 'bad' : /repairs/.test(S2.condition) ? 'warn' : 'ok'}"><span class="vk">Overall condition — engineering assessment${vm('A')}</span>${h(S2.condition)}${who ? `<small>${h(who)}</small>` : ''}</div>`
     : `<div class="verdict none"><span class="vk">Overall condition — engineering assessment${vm('A')}</span>No engineering assessment entered.</div>`;
   // the floor interval: Oᵣ entered for the calculation, and the longest interval the calculation allows
@@ -42,18 +44,18 @@ export function execCh({ job, layout, calc, N }) {
   const orMax = (calc.regions || []).map((r) => r.OrMax).filter((v) => v !== null && v !== undefined && Number.isFinite(v));
   const nextRows = [
     ['Return to service', S2.rts, ''], ['Next external inspection', S2.nextExt, ''], ['Next internal inspection', S2.nextInt, ''], ['Next UT thickness inspection', S2.nextUT, ''],
-  ].filter(([, v]) => !blank(v)).map(([k, v]) => [k, h(v) + vm('A')]);
+  ].filter(([, v]) => !blank(v)).map(([k, v]) => [k, h(v) + A]);
   if (inScope(job, 'floor') && orIn) nextRows.push(['Floor — Oᵣ used in the bottom calculation', `${orIn} yr (input)`]);
   if (inScope(job, 'floor') && orMax.length) nextRows.push(['Floor — longest Oᵣ the calculation allows', `${Math.max(0, Math.min(...orMax)).toFixed(1)} yr${vm('C')} (bottom evaluation by area, floor chapter)`]);
   return `<section class="exec">
     <p class="exec-scope">${scopeLine}</p>
     ${verdict}
     ${S2.narrative ? `${N.sub('Summary of findings')}<p>${para(S2.narrative)}</p>` : ''}
-    ${N.table('Condition by component')}<table class="grid small wrap"><thead><tr><th>Component</th><th>Evaluation result${vm('C')}${vm('O')}</th><th>Key results</th><th>Engineering assessment${vm('A')}</th><th class="n">Open deficiencies</th></tr></thead><tbody>
+    ${N.table('Condition by component')}<table class="grid small wrap"><thead><tr><th>Component</th><th>Evaluation result${vm('C')}${vm('O')}</th><th>Key results</th>${ENG_ASSESS ? `<th>Engineering assessment${vm('A')}</th>` : ''}<th class="n">Open deficiencies</th></tr></thead><tbody>
     ${secs.map((s) => { const f = F[s.key], n = open.filter((d) => d.sec === s.key).length, a = job.secs?.[s.key]?.assess || {};
-      return `<tr class="${f.status === 'bad' ? 'is-bad' : ''}"><td><b>${h(s.label)}</b></td><td>${STATUS_TEXT[f.status]}</td><td>${f.lines.slice(0, 3).join('<br>') || '—'}</td><td>${a.text ? para(a.text) + (a.by || a.date ? `<br><small>${h([a.by, a.date].filter(Boolean).join(', '))}</small>` : '') : '<span class="muted">Not entered</span>'}</td><td class="n">${n || '—'}</td></tr>`; }).join('')}
+      return `<tr class="${f.status === 'bad' ? 'is-bad' : ''}"><td><b>${h(s.label)}</b></td><td>${STATUS_TEXT[f.status]}</td><td>${f.lines.slice(0, 3).join('<br>') || '—'}</td>${!ENG_ASSESS ? '' : `<td>${a.text ? para(a.text) + (a.by || a.date ? `<br><small>${h([a.by, a.date].filter(Boolean).join(', '))}</small>` : '') : '<span class="muted">Not entered</span>'}</td>`}<td class="n">${n || '—'}</td></tr>`; }).join('')}
     </tbody></table>
-    <p class="note">Evaluation result: from the calculations and the recorded observations. Engineering assessment: as entered by the engineer.</p>
+    <p class="note">Evaluation result: from the calculations and the recorded observations.${ENG_ASSESS ? ' Engineering assessment: as entered by the engineer.' : ''}</p>
     ${pri.length ? `${N.sub('Priority items (P1 / P2)')}<ul>${pri.map((d) => `<li><b>${h(d.no || '')}</b> ${h(d.secLabel)}: ${h(d.finding)}${d.action ? ` — <i>${h(d.action)}</i>` : ''}</li>`).join('')}</ul>` : ''}
     ${nextRows.length ? `${N.sub('Next inspections')}<table class="kv">${nextRows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>` : ''}
   </section>`;

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { defaultTmin, lineLife, migrateTmin, newLine, serviceYears, tminCalc } from '../js/tmin.js';
+import { defaultTmin, floorCalc, floorScenario, lineLife, migrateTmin, newLine, newLoc, newScenario, serviceYears, tminCalc } from '../js/tmin.js';
 import { makeQuickJob, QUICK } from '../js/quick.js';
 import { migrate, newJob } from '../js/model.js';
 import { buildLayout } from '../js/geometry.js';
@@ -20,13 +20,18 @@ test('t-min: the quick start is ready and makes a shell-only job that opens on t
   assert.equal(QUICK.find((q) => q.k === 'tmin').ready, true);
   const j = makeQuickJob('tmin', { tankId: 'A' });
   assert.equal(j.quick, 'tmin'); assert.deepEqual(j.scope, ['shell']); assert.equal(j.template, '');
-  assert.deepEqual(j.tmin, defaultTmin());
-  assert.deepEqual(newJob().tmin, defaultTmin());
+  const noIds = (t) => JSON.parse(JSON.stringify(t, (k, v) => (k === 'id' ? undefined : v)));
+  assert.deepEqual(noIds(j.tmin), noIds(defaultTmin()));
+  assert.deepEqual(noIds(newJob().tmin), noIds(defaultTmin()));
+  assert.deepEqual(defaultTmin().floor.sc.map((x) => [x.rule, x.lining]), [['none', false], ['target', false], ['target', true]]);
 });
 
 test('t-min: job.tmin survives migration; damaged parts become empty', () => {
-  assert.deepEqual(migrateTmin(null), defaultTmin());
-  assert.deepEqual(migrateTmin({ shell: [], lines: 'x', notes: 5 }), defaultTmin());
+  const noIds = (t) => JSON.parse(JSON.stringify(t, (k, v) => (k === 'id' ? undefined : v)));
+  assert.deepEqual(noIds(migrateTmin(null)), noIds(defaultTmin()));
+  assert.deepEqual(noIds(migrateTmin({ shell: [], lines: 'x', notes: 5 })), noIds(defaultTmin()));
+  const fl = migrateTmin({ floor: { on: true, locs: [{ id: 'a', area: 'bottom', side: 'ss', rem: 3 }, { id: 'b', area: 'roof', side: 'ss' }], sc: 'x' } }).floor;
+  assert.equal(fl.on, true); assert.deepEqual(fl.locs.map((x) => x.id), ['a'], 'unknown areas dropped'); assert.equal(fl.sc.length, 3, 'scenarios back to the defaults');
   const t = { yrs: 12, shell: { c1: { act: 5 } }, lines: [newLine({ comp: 'Roof' }), null], notes: 'n' };
   const m = migrateTmin(t);
   assert.equal(m.yrs, 12); assert.deepEqual(m.shell, { c1: { act: 5 } }); assert.equal(m.lines.length, 1); assert.equal(m.notes, 'n');
@@ -122,4 +127,68 @@ test('t-min report: the calculation sheet prints the calculated values, the work
 test('t-min report: other jobs print as before', () => {
   const job = migrate(JSON.parse(readFileSync(new URL('./fixtures/demo.json', import.meta.url), 'utf8')));
   assert.doesNotMatch(report(job), /t-min and Remaining Life Calculation/);
+});
+
+/* ------------------------------------------------------------------------------ floor (v3.48) --- */
+
+function floorJob() {
+  const j = makeQuickJob('tmin', { units: 'imperial', tankId: 'F', inspDate: '2026-12-01' });
+  j.tank.tBottom = 0.25 * IN; j.tmin.yrs = 20; j.calc.Or = 10; j.calc.mrtBottom = 0.1 * IN; j.calc.mflThresholdPct = 20;
+  j.tmin.floor.on = true;
+  j.tmin.floor.locs = [newLoc({ id: 'p1', label: 'P1', side: 'ps', rem: 0.19 * IN }), newLoc({ id: 's1', label: 'S1', side: 'ss', rem: 0.13 * IN }), newLoc({ id: 's2', label: 'S2', side: 'ss', rem: 0.2 * IN })];
+  return j;
+}
+
+test('t-min floor: as found, repaired for Oᵣ, and lined — worked values (§4.4.5)', () => {
+  const j = floorJob(), FC = floorCalc(j), [asf, rep, lined] = FC.scenarios;
+  // as found: StPr = 0.06 / 20 = 0.003; UPr = max(0.12 / 20, threshold 0.25 × 20 % / 20 = 0.0025) = 0.006 in/yr
+  near(asf.StPr, 0.003 * IN); near(asf.UPr, 0.006 * IN); assert.equal(asf.upFrom.id, 's1');
+  const b = asf.areas.find((a) => a.k === 'bottom');
+  near(b.RT, 0.13 * IN); near(b.MRT, (0.13 - 10 * 0.009) * IN); assert.equal(b.ok, false);
+  near(asf.life, (0.13 - 0.1) / 0.009); assert.equal(asf.repaired.length, 0);
+  // repair what fails at Oᵣ = 10: S1 (0.13 − 0.09 = 0.04 < 0.10) is repaired; its soil-side rate stays in UPr
+  assert.deepEqual(rep.repaired.map((l) => l.id), ['s1']);
+  near(rep.UPr, 0.006 * IN, 1e-9); near(rep.StPr, 0.003 * IN);
+  const rb = rep.areas.find((a) => a.k === 'bottom');
+  near(rb.RT, 0.19 * IN); near(rb.MRT, (0.19 - 0.09) * IN); assert.equal(rep.ok, true);
+  near(rep.life, (0.19 - 0.1) / 0.009); near(rep.interval, 10); assert.equal(rep.due, '2036-12-01');
+  // repaired and lined: StPr = 0 → life (0.19 − 0.10) / 0.006 = 15 years
+  assert.equal(lined.StPr, 0); near(lined.life, 15);
+  // repair all below 0.20 in: P1 and S1
+  const below = floorScenario(j, newScenario({ rule: 'below', below: 0.2 * IN }));
+  assert.deepEqual(below.repaired.map((l) => l.id).sort(), ['p1', 's1']);
+  // CP and lining: no rates, no loss → life unlimited, interval capped at 20 (30 with an RPB)
+  const both = floorScenario(j, newScenario({ rule: 'below', below: 0.2 * IN, lining: true, cp: true }));
+  assert.equal(both.K, 0); assert.equal(both.life, Infinity); assert.equal(both.interval, 20);
+  j.tank.rpb = true; assert.equal(floorScenario(j, newScenario({ rule: 'below', below: 0.2 * IN, lining: true, cp: true })).interval, 30);
+});
+
+test('t-min floor: "repair what fails at Oᵣ" gives the same repairs, rates and MRT as the app’s API 653 evaluation', () => {
+  const demo = migrate(JSON.parse(readFileSync(new URL('./fixtures/demo.json', import.meta.url), 'utf8')));
+  demo.indications = demo.indications.filter((i) => i.result !== 'both'); demo.floorUT = undefined; demo.plates = {};
+  const j = migrate(demo), L = buildLayout(j), c = api653(j, L);
+  const locs = j.indications.map((i) => { const a = c.per.get(i.id); return a.counts && a.rem != null ? newLoc({ id: i.id, label: i.no, area: a.critical ? 'critical' : a.region, side: a.top > 0 ? 'ps' : a.bot > 0 ? 'ss' : 'gen', rem: a.rem }) : null; }).filter(Boolean);
+  j.tmin.floor = { on: true, annular: L.Ri < L.R, mfl: true, locs, sc: [] };
+  const r = floorScenario(j, newScenario({ rule: 'target' }), { years: j.calc.years });
+  near(r.StPr, c.StPr); near(r.UPr, c.UPr);
+  assert.deepEqual(r.repaired.map((l) => l.id).sort(), c.repairs.map((x) => x.id ?? x).sort());
+  for (const g of c.regions) { const a = r.areas.find((x) => x.k === g.name); near(a.RT, g.RT); near(a.MRT, g.MRT); near(a.limit, g.limit); near(a.OrMax, Math.max(0, g.OrMax)); }
+});
+
+test('t-min floor: missing years are reported and the scenarios are not evaluated', () => {
+  const j = floorJob(); j.tmin.yrs = null;
+  const FC = floorCalc(j);
+  assert.ok(FC.warnings.some((w) => /years in service/.test(w)));
+  assert.ok(FC.scenarios.every((r) => r.noBasis && r.life === null));
+});
+
+test('t-min report: the floor scenarios print what floorCalc returns, with the working', () => {
+  const j = floorJob(), FC = floorCalc(j), html = report(migrate(j));
+  assert.match(html, /Floor — API 653 §4\.4\.5/); assert.match(html, /Floor repair scenarios at the target interval/);
+  FC.scenarios.forEach((r, i) => {
+    const row = html.match(new RegExp(`<tr data-k="sc-${i + 1}">([^]*?)</tr>`))[1];
+    assert.match(row, new RegExp(`data-c="up">${fmtRate(r.UPr, j, false)}<`));
+    assert.match(row, new RegExp(`data-c="life"><b>${Math.round(r.life * 10) / 10}</b>`));
+  });
+  assert.match(html, /Repair round 1/); assert.match(html, /Repair and line the floor/);
 });

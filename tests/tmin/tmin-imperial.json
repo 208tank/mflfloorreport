@@ -1,7 +1,7 @@
 {
  "id": "tmin-imperial",
  "app": "tank-floor-inspector",
- "schema": 10,
+ "schema": 11,
  "created": 1797000000000,
  "updated": 1797000000000,
  "units": "imperial",
@@ -25,7 +25,7 @@
   "diameter": 12192,
   "height": 9753.6,
   "tBottom": 6.35,
-  "tAnnular": null,
+  "tAnnular": 7.9375,
   "bottomType": "Lap welded",
   "coating": "None",
   "cp": false,
@@ -119,7 +119,97 @@
     "note": ""
    }
   ],
-  "notes": "Nozzle neck t-min from the owner's piping specification."
+  "notes": "Nozzle neck t-min from the owner's piping specification.",
+  "floor": {
+   "on": true,
+   "annular": true,
+   "mfl": true,
+   "locs": [
+    {
+     "id": "f0008",
+     "label": "F1",
+     "area": "bottom",
+     "side": "ps",
+     "rem": 4.3180000000000005
+    },
+    {
+     "id": "f0009",
+     "label": "F2",
+     "area": "bottom",
+     "side": "ss",
+     "rem": 3.0479999999999996
+    },
+    {
+     "id": "f0010",
+     "label": "F3",
+     "area": "bottom",
+     "side": "ss",
+     "rem": 4.064
+    },
+    {
+     "id": "f0011",
+     "label": "F4",
+     "area": "bottom",
+     "side": "ps",
+     "rem": 5.334
+    },
+    {
+     "id": "f0012",
+     "label": "F5",
+     "area": "annular",
+     "side": "ss",
+     "rem": 6.095999999999999
+    },
+    {
+     "id": "f0013",
+     "label": "F6",
+     "area": "critical",
+     "side": "ps",
+     "rem": 6.604
+    },
+    {
+     "id": "f0014",
+     "label": "F7",
+     "area": "bottom",
+     "side": "gen",
+     "rem": 5.08
+    }
+   ],
+   "sc": [
+    {
+     "id": "s0015",
+     "name": "As found",
+     "rule": "none",
+     "below": null,
+     "lining": false,
+     "cp": false
+    },
+    {
+     "id": "s0016",
+     "name": "Repair for Or",
+     "rule": "target",
+     "below": null,
+     "lining": false,
+     "cp": false
+    },
+    {
+     "id": "s0017",
+     "name": "Repair and line",
+     "rule": "target",
+     "below": null,
+     "lining": true,
+     "cp": false
+    },
+    {
+     "id": "s0018",
+     "name": "All below 0.18 in, CP",
+     "rule": "below",
+     "below": 4.571999999999999,
+     "lining": false,
+     "cp": true
+    }
+   ]
+  }
  },
  "quick": "tmin",
  "template": "",
@@ -128,25 +218,25 @@
   "items": {},
   "proj": [
    {
-    "id": "mxqfxzccm8o3ui",
+    "id": "mxqji6bz0kwpyp",
     "loc": "N",
     "t": null,
     "len": null
    },
    {
-    "id": "mxqfxzcctwtqye",
+    "id": "mxqji6bz0cm1sc",
     "loc": "E",
     "t": null,
     "len": null
    },
    {
-    "id": "mxqfxzccustkpj",
+    "id": "mxqji6bz1zs7c1",
     "loc": "S",
     "t": null,
     "len": null
    },
    {
-    "id": "mxqfxzccrto4q7",
+    "id": "mxqji6bz99ijkh",
     "loc": "W",
     "t": null,
     "len": null
@@ -155,25 +245,25 @@
   "opp": [],
   "tilt": [
    {
-    "id": "mxqfxzccnfo05l",
+    "id": "mxqji6bz12cqpw",
     "loc": "N",
     "elev": null,
     "lean": null
    },
    {
-    "id": "mxqfxzccv8oabe",
+    "id": "mxqji6bzfytk9x",
     "loc": "E",
     "elev": null,
     "lean": null
    },
    {
-    "id": "mxqfxzccmtgapm",
+    "id": "mxqji6bz7nsizf",
     "loc": "S",
     "elev": null,
     "lean": null
    },
    {
-    "id": "mxqfxzcck10yxn",
+    "id": "mxqji6bzgtycdl",
     "loc": "W",
     "elev": null,
     "lean": null
@@ -182,25 +272,25 @@
   "level": 1219.2,
   "edge": [
    {
-    "id": "mxqfxzccriw277",
+    "id": "mxqji6bzeq0d5v",
     "st": "1",
     "max": null,
     "bo": null
    },
    {
-    "id": "mxqfxzcce3ih2u",
+    "id": "mxqji6bzci6doy",
     "st": "2",
     "max": null,
     "bo": null
    },
    {
-    "id": "mxqfxzcczg568w",
+    "id": "mxqji6bz28k90d",
     "st": "3",
     "max": null,
     "bo": null
    },
    {
-    "id": "mxqfxzccwhhwl4",
+    "id": "mxqji6bz1k801x",
     "st": "4",
     "max": null,
     "bo": null
@@ -269,7 +359,7 @@
   "stprYears": null,
   "Or": 10,
   "mrtBottom": 2.54,
-  "mrtAnnular": null,
+  "mrtAnnular": 4.3180000000000005,
   "annCA": null,
   "czDist": 76.2,
   "czLimit": null,
@@ -357,13 +447,13 @@
   },
   "zones": [
    {
-    "id": "mxqfxzccz1nv6o",
+    "id": "mxqji6c0rmgadb",
     "start": 25.4,
     "end": 609.6,
     "step": 25.4
    },
    {
-    "id": "mxqfxzccjmgukx",
+    "id": "mxqji6c0bxc13a",
     "start": 914.4,
     "end": null,
     "step": 304.8
@@ -465,13 +555,13 @@
    "st": {},
    "zones": [
     {
-     "id": "mxqfxzccizxdi9",
+     "id": "mxqji6c0ovgvyh",
      "start": 152.39999999999998,
      "end": 609.5999999999999,
      "step": 152.39999999999998
     },
     {
-     "id": "mxqfxzcclsysxc",
+     "id": "mxqji6c0pc4o5c",
      "start": 914.4000000000001,
      "end": 3048,
      "step": 304.8

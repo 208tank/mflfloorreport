@@ -10,13 +10,15 @@ import { activeStds, sealEval } from '../seal.js';
 import { fmt, fmtRate } from '../units.js';
 import { escText as h } from '../util.js';
 import { remMark, vm } from './front.js';
+import { ENG_ASSESS } from '../sections.js';
 
 const blank = (v) => v === null || v === undefined || v === '';
 const TYPE = { M: `Measured${vm('M')}`, E: `Estimated${vm('E')}`, C: `Calculated${vm('C')}`, S: 'Specified', D: 'App default', T: 'Code table' };
 
 /** The five parts. inputs: [[quantity, value, type key, source]]; results: [[item, value, limit, result, key]]. */
 export function block(N, { name = '', inputs = [], assumptions = [], refs = [], working = '', results = [], assess = null, resultNote = '' }) {
-  const assessHTML = assess === undefined ? '' : assess && assess.text
+  const assessHTML = assess === undefined || !ENG_ASSESS ? '' : // v3.47: assessments switched off (sections.js ENG_ASSESS)
+    assess && assess.text
     ? `<div class="calc-assess"><b>Engineering assessment${vm('A')}:</b> ${h(assess.text)}${assess.by || assess.date ? ` <small>(${h([assess.by, assess.date].filter(Boolean).join(', '))})</small>` : ''}</div>`
     : '<div class="calc-assess none">Engineering assessment: none entered.</div>';
   return `<div class="calc">

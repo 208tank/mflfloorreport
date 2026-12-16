@@ -7,6 +7,54 @@ drawing, the API 653 bottom minimum remaining thickness (MRT) calculation, and a
 Plain HTML, CSS and JavaScript modules. No build step, no server, no external libraries — it runs
 from GitHub Pages and keeps working with no connection once opened.
 
+## t-min and remaining life: the floor, with repair scenarios (v3.48.0, schema 11)
+
+The t-min page gains a **Floor — API 653 §4.4.5** card (**+ Add the floor**; *Remove the floor* keeps its data):
+
+- **Settings**: bottom nominal t, target interval Oᵣ (`calc.Or`), bottom limit (`calc.mrtBottom`, Table 4.4), MFL threshold
+  (`calc.mflThresholdPct`) and *Floor MFL-scanned*, annular ring with its nominal t and limit (§4.4.6, blank: Table 4.5
+  from the shell courses), critical zone limit (blank: §4.4.5.4 from course 1 t-min), release prevention barrier.
+- **Locations**: each pit or thin area — area (bottom, annular, critical zone), side (product, soil, UT with the side
+  not known) and remaining thickness; the loss is shown.
+- **Repair scenarios** side by side (three to start: *As found*, *Repair for the target interval*, *Repair and line the
+  floor*; add more): repair rule — none, *repair what fails at Oᵣ* (the auto-repair rounds of the full evaluation:
+  repair the worst location below its limit, re-derive the rates, then drop repairs not needed), or *repair all below a
+  thickness* — then *Lining* (StPᵣ = 0, life ≥ Oᵣ) and *CP / cause removed* (UPᵣ = 0). Each shows the repairs, StPᵣ,
+  UPᵣ, the governing MRT at Oᵣ, the remaining life (largest Oᵣ) and the next internal inspection with its due date
+  (lesser of the life and 20 years, 30 with an RPB, §6.4.2.2.1).
+
+The rules are those of `calc.js` `api653` applied to typed locations (`floorScenario` in `js/tmin.js`): RT per area is
+the least unrepaired remaining thickness (a critical-zone location also counts on its plate area), welded repairs leave
+RT, soil-side corrosion under a patch keeps its rate in UPᵣ, UPᵣ is not less than the MFL threshold rate, years are the
+page's years in service. The calculation sheet prints the areas, locations and a scenario table in Results, and the
+§4.4.5 working (repair rounds, rates, MRT and largest Oᵣ by area) for every scenario in Calculation.
+
+Also: a quick job opened from the Dashboard opens on its own tool page (`QUICK_VIEW` in `js/quick.js`), and a t-min job
+with no diameter opens on the t-min page instead of Tank setup.
+
+**Checks**: `tests/tmin.test.mjs` — a hand-worked example; *repair what fails at Oᵣ* against `api653` on the demo floor
+(same repairs, StPᵣ, UPᵣ, RT, MRT, limits and largest Oᵣ in every area); the sheet against `floorCalc`.
+`tmin_handcheck.py` recalculates four scenarios on the imperial fixture's floor independently: **139 of 139 values
+agree** (60 of them floor values). Browser check "t-min floor". Data: `job.tmin.floor = { on, annular, mfl,
+locs: [{ id, label, area, side, rem }], sc: [{ id, name, rule, below, lining, cp }] }` (schema 11).
+
+## Engineering assessments switched off (v3.47.0)
+
+Engineering assessments are taken out of the app for now (one switch, `ENG_ASSESS` in `js/sections.js`):
+
+- **Screens**: no *Engineering assessment* card on any Analysis page (floor API 653 page included); the Executive summary
+  keeps **Overall condition** (now just that, printed at the top of the executive summary when chosen) without *Assessed
+  by* / *Date of assessment*.
+- **Report**: no assessment boxes beside the calculated results, no assessment line in the calculation appendices, no
+  *Engineering assessment* column in *Condition by component*, no **A** mark (the value key lists M, C, E, O) and no
+  "No engineering assessment entered" lines. The key still notes that calculated pass / fail results are not an
+  engineering assessment.
+- **Data**: nothing is deleted. Assessments already in a job (`secs.<part>.assess`, `summary.assessBy / assessDate`) stay
+  in the job and its files, and print again if the switch is turned back on. No schema change.
+
+Report golden files changed only by the removed assessment items (checked with `report-content-diff.mjs`: the A key row,
+the assessment column and its "Not entered" cells, the note); calculation golden files are unchanged.
+
 ## Quick start: Floor map DWG (v3.46.0)
 
 The first quick start button is ready. **Floor map DWG** asks for the tank ID and diameter, and optionally the plate

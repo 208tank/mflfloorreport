@@ -52,6 +52,12 @@ export function migrateSecs(secs) {
   }
   return out;
 }
+/** Engineering assessments (schema 5, R2 / R6): the per-component assessment, the overall condition printed as the
+ *  engineer's assessment, its assessor and date, and the "A" value mark. Switched off in v3.47.0 at the user's request:
+ *  nothing is entered or printed, and assessments already stored in a job stay in it (and in its files) untouched, so
+ *  they come back if this is switched on again. */
+export const ENG_ASSESS = false;
+
 export function defaultSummary() { return { scope: '', condition: '', narrative: '', nextExt: '', nextInt: '', nextUT: '', rts: '', issued: '', defRev: 0, assessBy: '', assessDate: '' }; }
 
 export const NDE_METHODS = ['Visual (VT)', 'UT thickness', 'UT scanning (B / C-scan)', 'MFL floor scan', 'MT', 'PT', 'Vacuum box', 'Tracer gas / helium', 'RT', 'Hardness', 'Level / settlement survey', 'Seal gap survey', 'Holiday / coating test', 'Other'];

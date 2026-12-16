@@ -28,20 +28,22 @@ for (const f of fixtures) {
     const boxes = [...html.matchAll(/<div class="rbox[^"]*">([\s\S]*?)<\/div>\s*(?:<div|<\/|\$|\n)/g)];
     assert.ok(boxes.length >= 5, `${boxes.length} result boxes`);
     for (const t of ['floor minimum remaining thickness', 'shell t-min and fill heights', 'roof plates', 'nozzle necks', 'settlement (API 653 Annex B)']) assert.ok(html.includes(`“Calculation — ${t}`), t);
-    // no assessment printed that was not entered: the fixtures have none
-    const ab = [...html.matchAll(/<div class="abox( none)?">/g)];
-    assert.ok(ab.length >= 6 && ab.every((m) => m[1] === ' none'), 'every assessment box is empty');
-    assert.ok(text(html).includes('No engineering assessment entered.'));
+    // v3.47: engineering assessments are switched off (sections.js ENG_ASSESS): no boxes, no A mark, nothing about them
+    assert.equal([...html.matchAll(/<div class="abox/g)].length, 0, 'no assessment boxes');
+    assert.equal([...html.matchAll(/class="calc-assess/g)].length, 0, 'no assessment lines in the calculation appendices');
+    assert.ok(!/Engineering assessment/.test(text(html)), 'no assessment labels (the value key still says calculated results are not one)');
+    assert.ok(!html.includes('title="Engineering assessment">A</sup>'), 'no A marks');
   });
 }
 
-test('an assessment appears only where entered, and only as entered', () => {
+test('assessments switched off (v3.47): one stored in a job is kept in the job but not printed', () => {
   const job = load('demo.json');
   job.secs.shell.assess = { text: 'Shell fit for continued service at the present fill height.', by: 'E. Engineer', date: '2026-11-20' };
+  job.summary.assessBy = 'E. Engineer';
   const t = text(build(job).html);
-  assert.equal(t.split('Shell fit for continued service at the present fill height.').length - 1, 3, 'shell chapter box, executive summary, shell calculation appendix');
-  const filled = [...build(job).html.matchAll(/<div class="abox">/g)].length;
-  assert.equal(filled, 1, 'one filled box in the chapters');
+  assert.ok(!t.includes('Shell fit for continued service'), 'not printed');
+  assert.ok(!t.includes('E. Engineer'));
+  assert.equal(migrate(structuredClone(job)).secs.shell.assess.text, 'Shell fit for continued service at the present fill height.', 'kept in the job');
 });
 
 test('photos: numbered captions with component, location and observation; every photo in the log', () => {

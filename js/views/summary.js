@@ -5,7 +5,7 @@ import { defineView, go, renderView } from '../app/nav.js';
 import { onAction } from '../app/actions.js';
 import { commit } from '../app/persist.js';
 import { buildDefReport } from '../report.js';
-import { allDefs, childView, findings, numberDefs, PRIORITIES, SECTIONS, STATUS_TEXT, STATUSES } from '../sections.js';
+import { allDefs, childView, ENG_ASSESS, findings, numberDefs, PRIORITIES, SECTIONS, STATUS_TEXT, STATUSES } from '../sections.js';
 import { $, askConfirm, toast } from '../ui.js';
 import { esc as h } from '../util.js';
 const CONDITION_OPTS = ['', 'Fit for continued service', 'Fit for continued service after the listed repairs', 'Not fit for service until repaired', 'Further evaluation required'];
@@ -16,8 +16,8 @@ function viewSummary() {
   return `<div class="page wide"><div class="page-head"><div><h1>Executive summary</h1><p class="muted">The first page of the report: overall condition, scope, summary of findings and priority items. The component table updates from the inspection data.</p></div>
     <div class="acts"><button class="btn" data-go="defs">Deficiencies</button><button class="btn primary" data-go="report">Report</button></div></div>
     <section class="card"><div class="fgrid">
-      ${field('Overall condition — engineering assessment', 'summary.condition', 'sel', { options: CONDITION_OPTS.map((x) => [x, x || '—']), cls: 'span2', hint: 'Printed as the engineer’s assessment. Left blank, the report says no engineering assessment was entered.' })}
-      ${field('Assessed by', 'summary.assessBy')}${field('Date of assessment', 'summary.assessDate', 'date')}
+      ${ENG_ASSESS ? `${field('Overall condition — engineering assessment', 'summary.condition', 'sel', { options: CONDITION_OPTS.map((x) => [x, x || '—']), cls: 'span2', hint: 'Printed as the engineer’s assessment. Left blank, the report says no engineering assessment was entered.' })}
+      ${field('Assessed by', 'summary.assessBy')}${field('Date of assessment', 'summary.assessDate', 'date')}` : `${field('Overall condition', 'summary.condition', 'sel', { options: CONDITION_OPTS.map((x) => [x, x || '—']), cls: 'span2', hint: 'Printed at the top of the executive summary; left blank, nothing is printed.' })}<div></div>`}
       ${field('Return to service', 'summary.rts', 'text', { ph: 'e.g. after P1 / P2 repairs are complete' })}${field('Next external inspection', 'summary.nextExt', 'text', { ph: 'date or interval' })}
       ${field('Next internal inspection', 'summary.nextInt', 'text', { ph: S.calc?.Or ? `e.g. ${S.calc.Or} years (bottom MRT)` : '' })}${field('Next UT thickness inspection', 'summary.nextUT', 'text')}
     </div></section>

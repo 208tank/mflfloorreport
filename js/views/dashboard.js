@@ -15,7 +15,7 @@ import { esc as h } from '../util.js';
 import { importJobFile, rememberFile } from './files.js';
 import { openJob } from './jobs.js';
 import { quickStripHTML } from './quick.js';
-import { QUICK_OF } from '../quick.js';
+import { QUICK_OF, QUICK_VIEW } from '../quick.js';
 
 export async function setStage(id, stage) {
   const now = Date.now();
@@ -36,7 +36,7 @@ async function openFromDash(id) {
     if (nid) { await rememberFile(nid, f.fh, true); if (S.job?.id === nid) { S.fileName = f.name; renderHeader(); } }
     return;
   }
-  if (local) { await openJob(id, 'setup'); if (f) { await rememberFile(id, f.fh, false); S.fileName = f.name; renderHeader(); } }
+  if (local) { await openJob(id, QUICK_VIEW[local.quick] || 'setup'); /* v3.48: a quick job opens on its tool */ if (f) { await rememberFile(id, f.fh, false); S.fileName = f.name; renderHeader(); } }
 }
 
 function dashRows() {

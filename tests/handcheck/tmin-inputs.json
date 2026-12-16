@@ -6,7 +6,7 @@
    "diameter": 12192,
    "height": 9753.6,
    "tBottom": 6.35,
-   "tAnnular": null,
+   "tAnnular": 7.9375,
    "bottomType": "Lap welded",
    "coating": "None",
    "cp": false,
@@ -78,7 +78,97 @@
      "note": ""
     }
    ],
-   "notes": "Nozzle neck t-min from the owner's piping specification."
+   "notes": "Nozzle neck t-min from the owner's piping specification.",
+   "floor": {
+    "on": true,
+    "annular": true,
+    "mfl": true,
+    "locs": [
+     {
+      "id": "f0008",
+      "label": "F1",
+      "area": "bottom",
+      "side": "ps",
+      "rem": 4.3180000000000005
+     },
+     {
+      "id": "f0009",
+      "label": "F2",
+      "area": "bottom",
+      "side": "ss",
+      "rem": 3.0479999999999996
+     },
+     {
+      "id": "f0010",
+      "label": "F3",
+      "area": "bottom",
+      "side": "ss",
+      "rem": 4.064
+     },
+     {
+      "id": "f0011",
+      "label": "F4",
+      "area": "bottom",
+      "side": "ps",
+      "rem": 5.334
+     },
+     {
+      "id": "f0012",
+      "label": "F5",
+      "area": "annular",
+      "side": "ss",
+      "rem": 6.095999999999999
+     },
+     {
+      "id": "f0013",
+      "label": "F6",
+      "area": "critical",
+      "side": "ps",
+      "rem": 6.604
+     },
+     {
+      "id": "f0014",
+      "label": "F7",
+      "area": "bottom",
+      "side": "gen",
+      "rem": 5.08
+     }
+    ],
+    "sc": [
+     {
+      "id": "s0015",
+      "name": "As found",
+      "rule": "none",
+      "below": null,
+      "lining": false,
+      "cp": false
+     },
+     {
+      "id": "s0016",
+      "name": "Repair for Or",
+      "rule": "target",
+      "below": null,
+      "lining": false,
+      "cp": false
+     },
+     {
+      "id": "s0017",
+      "name": "Repair and line",
+      "rule": "target",
+      "below": null,
+      "lining": true,
+      "cp": false
+     },
+     {
+      "id": "s0018",
+      "name": "All below 0.18 in, CP",
+      "rule": "below",
+      "below": 4.571999999999999,
+      "lining": false,
+      "cp": true
+     }
+    ]
+   }
   },
   "courses": [
    {
@@ -401,7 +491,712 @@
    5.8674,
    null,
    null
-  ]
+  ],
+  "calc": {
+   "years": 20,
+   "stprYears": null,
+   "Or": 10,
+   "mrtBottom": 2.54,
+   "mrtAnnular": 4.3180000000000005,
+   "annCA": null,
+   "czDist": 76.2,
+   "czLimit": null,
+   "czLimitReason": "",
+   "shellTmin": null,
+   "mflThresholdPct": 20,
+   "coated": false,
+   "coatConfirmed": false,
+   "cp": false,
+   "rbi": false,
+   "includeUnverified": false,
+   "stprOverride": null,
+   "uprOverride": null,
+   "autoPatch": true,
+   "patchL": 304.8,
+   "patchW": 304.8,
+   "patchMargin": 50.8,
+   "patchT": 6.35
+  },
+  "rpb": false,
+  "floorLimits": {
+   "bottom": 2.54,
+   "annular": 4.3180000000000005,
+   "critical": 4.3180000000000005
+  },
+  "floorApp": {
+   "on": true,
+   "areas": {
+    "bottom": {
+     "k": "bottom",
+     "label": "Bottom plates",
+     "nom": 6.35,
+     "limit": 2.54,
+     "src": "API 653 page / entered"
+    },
+    "annular": {
+     "k": "annular",
+     "label": "Annular plates",
+     "nom": 7.9375,
+     "limit": 4.3180000000000005,
+     "src": "entered"
+    },
+    "critical": {
+     "k": "critical",
+     "label": "Critical zone",
+     "nom": 7.9375,
+     "limit": 4.3180000000000005,
+     "src": "§4.4.5.4 (course 1 t-min calculated (§4.3.3))"
+    }
+   },
+   "locs": [
+    {
+     "id": "f0008",
+     "label": "F1",
+     "area": "bottom",
+     "side": "ps",
+     "rem": 4.3180000000000005,
+     "nom": 6.35,
+     "loss": 2.031999999999999,
+     "top": 2.031999999999999,
+     "bot": 0,
+     "limit": 2.54
+    },
+    {
+     "id": "f0009",
+     "label": "F2",
+     "area": "bottom",
+     "side": "ss",
+     "rem": 3.0479999999999996,
+     "nom": 6.35,
+     "loss": 3.302,
+     "top": 0,
+     "bot": 3.302,
+     "limit": 2.54
+    },
+    {
+     "id": "f0010",
+     "label": "F3",
+     "area": "bottom",
+     "side": "ss",
+     "rem": 4.064,
+     "nom": 6.35,
+     "loss": 2.2859999999999996,
+     "top": 0,
+     "bot": 2.2859999999999996,
+     "limit": 2.54
+    },
+    {
+     "id": "f0011",
+     "label": "F4",
+     "area": "bottom",
+     "side": "ps",
+     "rem": 5.334,
+     "nom": 6.35,
+     "loss": 1.016,
+     "top": 1.016,
+     "bot": 0,
+     "limit": 2.54
+    },
+    {
+     "id": "f0012",
+     "label": "F5",
+     "area": "annular",
+     "side": "ss",
+     "rem": 6.095999999999999,
+     "nom": 7.9375,
+     "loss": 1.8415000000000008,
+     "top": 0,
+     "bot": 1.8415000000000008,
+     "limit": 4.3180000000000005
+    },
+    {
+     "id": "f0013",
+     "label": "F6",
+     "area": "critical",
+     "side": "ps",
+     "rem": 6.604,
+     "nom": 7.9375,
+     "loss": 1.3335,
+     "top": 1.3335,
+     "bot": 0,
+     "limit": 4.3180000000000005
+    },
+    {
+     "id": "f0014",
+     "label": "F7",
+     "area": "bottom",
+     "side": "gen",
+     "rem": 5.08,
+     "nom": 6.35,
+     "loss": 1.2699999999999996,
+     "top": 0,
+     "bot": 0,
+     "limit": 2.54
+    }
+   ],
+   "svc": {
+    "years": 30,
+    "src": "inspection year 2026 less year built 1996"
+   },
+   "scenarios": [
+    {
+     "id": "s0015",
+     "name": "As found",
+     "rule": "none",
+     "below": null,
+     "lining": false,
+     "cp": false,
+     "noBasis": false,
+     "years": 30,
+     "Or": 10,
+     "thrRate": 0.05291666666666666,
+     "repaired": [],
+     "rounds": [],
+     "pruned": [],
+     "StPr": 0.0677333333333333,
+     "UPr": 0.11006666666666667,
+     "stFrom": {
+      "id": "f0008",
+      "label": "F1",
+      "area": "bottom",
+      "side": "ps",
+      "rem": 4.3180000000000005,
+      "nom": 6.35,
+      "loss": 2.031999999999999,
+      "top": 2.031999999999999,
+      "bot": 0,
+      "limit": 2.54
+     },
+     "upFrom": {
+      "id": "f0009",
+      "label": "F2",
+      "area": "bottom",
+      "side": "ss",
+      "rem": 3.0479999999999996,
+      "nom": 6.35,
+      "loss": 3.302,
+      "top": 0,
+      "bot": 3.302,
+      "limit": 2.54
+     },
+     "K": 0.17779999999999996,
+     "areas": [
+      {
+       "k": "bottom",
+       "label": "Bottom plates",
+       "nom": 6.35,
+       "limit": 2.54,
+       "src": "API 653 page / entered",
+       "RT": 3.0479999999999996,
+       "from": {
+        "id": "f0009",
+        "label": "F2",
+        "area": "bottom",
+        "side": "ss",
+        "rem": 3.0479999999999996,
+        "nom": 6.35,
+        "loss": 3.302,
+        "top": 0,
+        "bot": 3.302,
+        "limit": 2.54
+       },
+       "MRT": 1.27,
+       "OrMax": 2.8571428571428554,
+       "ok": false
+      },
+      {
+       "k": "annular",
+       "label": "Annular plates",
+       "nom": 7.9375,
+       "limit": 4.3180000000000005,
+       "src": "entered",
+       "RT": 6.095999999999999,
+       "from": {
+        "id": "f0012",
+        "label": "F5",
+        "area": "annular",
+        "side": "ss",
+        "rem": 6.095999999999999,
+        "nom": 7.9375,
+        "loss": 1.8415000000000008,
+        "top": 0,
+        "bot": 1.8415000000000008,
+        "limit": 4.3180000000000005
+       },
+       "MRT": 4.318,
+       "OrMax": 9.999999999999995,
+       "ok": true
+      },
+      {
+       "k": "critical",
+       "label": "Critical zone",
+       "nom": 7.9375,
+       "limit": 4.3180000000000005,
+       "src": "§4.4.5.4 (course 1 t-min calculated (§4.3.3))",
+       "RT": 6.604,
+       "from": {
+        "id": "f0013",
+        "label": "F6",
+        "area": "critical",
+        "side": "ps",
+        "rem": 6.604,
+        "nom": 7.9375,
+        "loss": 1.3335,
+        "top": 1.3335,
+        "bot": 0,
+        "limit": 4.3180000000000005
+       },
+       "MRT": 4.8260000000000005,
+       "OrMax": 12.857142857142858,
+       "ok": true
+      }
+     ],
+     "ok": false,
+     "life": 2.8571428571428554,
+     "lifeArea": "bottom",
+     "cap": 20,
+     "interval": 2.8571428571428554,
+     "due": "2029-10-10"
+    },
+    {
+     "id": "s0016",
+     "name": "Repair for Or",
+     "rule": "target",
+     "below": null,
+     "lining": false,
+     "cp": false,
+     "noBasis": false,
+     "years": 30,
+     "Or": 10,
+     "thrRate": 0.05291666666666666,
+     "repaired": [
+      {
+       "id": "f0009",
+       "label": "F2",
+       "area": "bottom",
+       "side": "ss",
+       "rem": 3.0479999999999996,
+       "nom": 6.35,
+       "loss": 3.302,
+       "top": 0,
+       "bot": 3.302,
+       "limit": 2.54
+      },
+      {
+       "id": "f0010",
+       "label": "F3",
+       "area": "bottom",
+       "side": "ss",
+       "rem": 4.064,
+       "nom": 6.35,
+       "loss": 2.2859999999999996,
+       "top": 0,
+       "bot": 2.2859999999999996,
+       "limit": 2.54
+      }
+     ],
+     "rounds": [
+      {
+       "id": "f0009",
+       "label": "F2",
+       "rem": 3.0479999999999996,
+       "K": 0.17779999999999996,
+       "projected": 1.27,
+       "limit": 2.54
+      },
+      {
+       "id": "f0010",
+       "label": "F3",
+       "rem": 4.064,
+       "K": 0.17779999999999996,
+       "projected": 2.2860000000000005,
+       "limit": 2.54
+      }
+     ],
+     "pruned": [],
+     "StPr": 0.0677333333333333,
+     "UPr": 0.11006666666666667,
+     "stFrom": {
+      "id": "f0008",
+      "label": "F1",
+      "area": "bottom",
+      "side": "ps",
+      "rem": 4.3180000000000005,
+      "nom": 6.35,
+      "loss": 2.031999999999999,
+      "top": 2.031999999999999,
+      "bot": 0,
+      "limit": 2.54
+     },
+     "upFrom": {
+      "id": "f0009",
+      "label": "F2",
+      "area": "bottom",
+      "side": "ss",
+      "rem": 3.0479999999999996,
+      "nom": 6.35,
+      "loss": 3.302,
+      "top": 0,
+      "bot": 3.302,
+      "limit": 2.54
+     },
+     "K": 0.17779999999999996,
+     "areas": [
+      {
+       "k": "bottom",
+       "label": "Bottom plates",
+       "nom": 6.35,
+       "limit": 2.54,
+       "src": "API 653 page / entered",
+       "RT": 4.3180000000000005,
+       "from": {
+        "id": "f0008",
+        "label": "F1",
+        "area": "bottom",
+        "side": "ps",
+        "rem": 4.3180000000000005,
+        "nom": 6.35,
+        "loss": 2.031999999999999,
+        "top": 2.031999999999999,
+        "bot": 0,
+        "limit": 2.54
+       },
+       "MRT": 2.540000000000001,
+       "OrMax": 10.000000000000005,
+       "ok": true
+      },
+      {
+       "k": "annular",
+       "label": "Annular plates",
+       "nom": 7.9375,
+       "limit": 4.3180000000000005,
+       "src": "entered",
+       "RT": 6.095999999999999,
+       "from": {
+        "id": "f0012",
+        "label": "F5",
+        "area": "annular",
+        "side": "ss",
+        "rem": 6.095999999999999,
+        "nom": 7.9375,
+        "loss": 1.8415000000000008,
+        "top": 0,
+        "bot": 1.8415000000000008,
+        "limit": 4.3180000000000005
+       },
+       "MRT": 4.318,
+       "OrMax": 9.999999999999995,
+       "ok": true
+      },
+      {
+       "k": "critical",
+       "label": "Critical zone",
+       "nom": 7.9375,
+       "limit": 4.3180000000000005,
+       "src": "§4.4.5.4 (course 1 t-min calculated (§4.3.3))",
+       "RT": 6.604,
+       "from": {
+        "id": "f0013",
+        "label": "F6",
+        "area": "critical",
+        "side": "ps",
+        "rem": 6.604,
+        "nom": 7.9375,
+        "loss": 1.3335,
+        "top": 1.3335,
+        "bot": 0,
+        "limit": 4.3180000000000005
+       },
+       "MRT": 4.8260000000000005,
+       "OrMax": 12.857142857142858,
+       "ok": true
+      }
+     ],
+     "ok": true,
+     "life": 9.999999999999995,
+     "lifeArea": "annular",
+     "cap": 20,
+     "interval": 9.999999999999995,
+     "due": "2036-11-30"
+    },
+    {
+     "id": "s0017",
+     "name": "Repair and line",
+     "rule": "target",
+     "below": null,
+     "lining": true,
+     "cp": false,
+     "noBasis": false,
+     "years": 30,
+     "Or": 10,
+     "thrRate": 0.05291666666666666,
+     "repaired": [
+      {
+       "id": "f0009",
+       "label": "F2",
+       "area": "bottom",
+       "side": "ss",
+       "rem": 3.0479999999999996,
+       "nom": 6.35,
+       "loss": 3.302,
+       "top": 0,
+       "bot": 3.302,
+       "limit": 2.54
+      }
+     ],
+     "rounds": [
+      {
+       "id": "f0009",
+       "label": "F2",
+       "rem": 3.0479999999999996,
+       "K": 0.11006666666666667,
+       "projected": 1.947333333333333,
+       "limit": 2.54
+      }
+     ],
+     "pruned": [],
+     "StPr": 0,
+     "UPr": 0.11006666666666667,
+     "stFrom": "lining",
+     "upFrom": {
+      "id": "f0009",
+      "label": "F2",
+      "area": "bottom",
+      "side": "ss",
+      "rem": 3.0479999999999996,
+      "nom": 6.35,
+      "loss": 3.302,
+      "top": 0,
+      "bot": 3.302,
+      "limit": 2.54
+     },
+     "K": 0.11006666666666667,
+     "areas": [
+      {
+       "k": "bottom",
+       "label": "Bottom plates",
+       "nom": 6.35,
+       "limit": 2.54,
+       "src": "API 653 page / entered",
+       "RT": 4.064,
+       "from": {
+        "id": "f0010",
+        "label": "F3",
+        "area": "bottom",
+        "side": "ss",
+        "rem": 4.064,
+        "nom": 6.35,
+        "loss": 2.2859999999999996,
+        "top": 0,
+        "bot": 2.2859999999999996,
+        "limit": 2.54
+       },
+       "MRT": 2.9633333333333334,
+       "OrMax": 13.846153846153845,
+       "ok": true
+      },
+      {
+       "k": "annular",
+       "label": "Annular plates",
+       "nom": 7.9375,
+       "limit": 4.3180000000000005,
+       "src": "entered",
+       "RT": 6.095999999999999,
+       "from": {
+        "id": "f0012",
+        "label": "F5",
+        "area": "annular",
+        "side": "ss",
+        "rem": 6.095999999999999,
+        "nom": 7.9375,
+        "loss": 1.8415000000000008,
+        "top": 0,
+        "bot": 1.8415000000000008,
+        "limit": 4.3180000000000005
+       },
+       "MRT": 4.995333333333333,
+       "OrMax": 16.153846153846143,
+       "ok": true
+      },
+      {
+       "k": "critical",
+       "label": "Critical zone",
+       "nom": 7.9375,
+       "limit": 4.3180000000000005,
+       "src": "§4.4.5.4 (course 1 t-min calculated (§4.3.3))",
+       "RT": 6.604,
+       "from": {
+        "id": "f0013",
+        "label": "F6",
+        "area": "critical",
+        "side": "ps",
+        "rem": 6.604,
+        "nom": 7.9375,
+        "loss": 1.3335,
+        "top": 1.3335,
+        "bot": 0,
+        "limit": 4.3180000000000005
+       },
+       "MRT": 5.503333333333334,
+       "OrMax": 20.769230769230763,
+       "ok": true
+      }
+     ],
+     "ok": true,
+     "life": 13.846153846153845,
+     "lifeArea": "bottom",
+     "cap": 20,
+     "interval": 13.846153846153845,
+     "due": "2040-10-05"
+    },
+    {
+     "id": "s0018",
+     "name": "All below 0.18 in, CP",
+     "rule": "below",
+     "below": 4.571999999999999,
+     "lining": false,
+     "cp": true,
+     "noBasis": false,
+     "years": 30,
+     "Or": 10,
+     "thrRate": 0,
+     "repaired": [
+      {
+       "id": "f0008",
+       "label": "F1",
+       "area": "bottom",
+       "side": "ps",
+       "rem": 4.3180000000000005,
+       "nom": 6.35,
+       "loss": 2.031999999999999,
+       "top": 2.031999999999999,
+       "bot": 0,
+       "limit": 2.54
+      },
+      {
+       "id": "f0009",
+       "label": "F2",
+       "area": "bottom",
+       "side": "ss",
+       "rem": 3.0479999999999996,
+       "nom": 6.35,
+       "loss": 3.302,
+       "top": 0,
+       "bot": 3.302,
+       "limit": 2.54
+      },
+      {
+       "id": "f0010",
+       "label": "F3",
+       "area": "bottom",
+       "side": "ss",
+       "rem": 4.064,
+       "nom": 6.35,
+       "loss": 2.2859999999999996,
+       "top": 0,
+       "bot": 2.2859999999999996,
+       "limit": 2.54
+      }
+     ],
+     "rounds": [],
+     "pruned": [],
+     "StPr": 0.044449999999999996,
+     "UPr": 0,
+     "stFrom": {
+      "id": "f0013",
+      "label": "F6",
+      "area": "critical",
+      "side": "ps",
+      "rem": 6.604,
+      "nom": 7.9375,
+      "loss": 1.3335,
+      "top": 1.3335,
+      "bot": 0,
+      "limit": 4.3180000000000005
+     },
+     "upFrom": "cp",
+     "K": 0.044449999999999996,
+     "areas": [
+      {
+       "k": "bottom",
+       "label": "Bottom plates",
+       "nom": 6.35,
+       "limit": 2.54,
+       "src": "API 653 page / entered",
+       "RT": 5.08,
+       "from": {
+        "id": "f0014",
+        "label": "F7",
+        "area": "bottom",
+        "side": "gen",
+        "rem": 5.08,
+        "nom": 6.35,
+        "loss": 1.2699999999999996,
+        "top": 0,
+        "bot": 0,
+        "limit": 2.54
+       },
+       "MRT": 4.6355,
+       "OrMax": 57.142857142857146,
+       "ok": true
+      },
+      {
+       "k": "annular",
+       "label": "Annular plates",
+       "nom": 7.9375,
+       "limit": 4.3180000000000005,
+       "src": "entered",
+       "RT": 6.095999999999999,
+       "from": {
+        "id": "f0012",
+        "label": "F5",
+        "area": "annular",
+        "side": "ss",
+        "rem": 6.095999999999999,
+        "nom": 7.9375,
+        "loss": 1.8415000000000008,
+        "top": 0,
+        "bot": 1.8415000000000008,
+        "limit": 4.3180000000000005
+       },
+       "MRT": 5.6514999999999995,
+       "OrMax": 39.99999999999997,
+       "ok": true
+      },
+      {
+       "k": "critical",
+       "label": "Critical zone",
+       "nom": 7.9375,
+       "limit": 4.3180000000000005,
+       "src": "§4.4.5.4 (course 1 t-min calculated (§4.3.3))",
+       "RT": 6.604,
+       "from": {
+        "id": "f0013",
+        "label": "F6",
+        "area": "critical",
+        "side": "ps",
+        "rem": 6.604,
+        "nom": 7.9375,
+        "loss": 1.3335,
+        "top": 1.3335,
+        "bot": 0,
+        "limit": 4.3180000000000005
+       },
+       "MRT": 6.1595,
+       "OrMax": 51.42857142857142,
+       "ok": true
+      }
+     ],
+     "ok": true,
+     "life": 39.99999999999997,
+     "lifeArea": "annular",
+     "cap": 20,
+     "interval": 20,
+     "due": "2046-12-01"
+    }
+   ],
+   "warnings": []
+  }
  },
  "metric": {
   "units": "metric",
@@ -435,22 +1230,54 @@
   "tmin": {
    "yrs": 22,
    "shell": {
-    "c0008": {
+    "c0019": {
      "act": 7.1
     },
-    "c0009": {
+    "c0020": {
      "act": 2.2
     },
-    "c0010": {
+    "c0021": {
      "act": 6
     }
    },
    "lines": [],
-   "notes": ""
+   "notes": "",
+   "floor": {
+    "on": false,
+    "annular": false,
+    "mfl": true,
+    "locs": [],
+    "sc": [
+     {
+      "id": "sc-asfound",
+      "name": "As found",
+      "rule": "none",
+      "below": null,
+      "lining": false,
+      "cp": false
+     },
+     {
+      "id": "sc-target",
+      "name": "Repair for the target interval",
+      "rule": "target",
+      "below": null,
+      "lining": false,
+      "cp": false
+     },
+     {
+      "id": "sc-lined",
+      "name": "Repair and line the floor",
+      "rule": "target",
+      "below": null,
+      "lining": true,
+      "cp": false
+     }
+    ]
+   }
   },
   "courses": [
    {
-    "id": "c0008",
+    "id": "c0019",
     "h": 3200,
     "tNom": 8,
     "tMin": null,
@@ -461,7 +1288,7 @@
     "E": 0.7
    },
    {
-    "id": "c0009",
+    "id": "c0020",
     "h": 3200,
     "tNom": 6,
     "tMin": null,
@@ -472,7 +1299,7 @@
     "E": 0.7
    },
    {
-    "id": "c0010",
+    "id": "c0021",
     "h": 3200,
     "tNom": 6,
     "tMin": null,
@@ -499,7 +1326,7 @@
    },
    "courses": [
     {
-     "id": "c0008",
+     "id": "c0019",
      "course": 1,
      "label": "Shell course 1",
      "h": 3200,
@@ -526,7 +1353,7 @@
      "fillHydro": 19571.42857142857
     },
     {
-     "id": "c0009",
+     "id": "c0020",
      "course": 2,
      "label": "Shell course 2",
      "h": 3200,
@@ -553,7 +1380,7 @@
      "fillHydro": 9471.42857142857
     },
     {
-     "id": "c0010",
+     "id": "c0021",
      "course": 3,
      "label": "Shell course 3",
      "h": 3200,
@@ -581,7 +1408,7 @@
     }
    ],
    "gov": {
-    "id": "c0009",
+    "id": "c0020",
     "course": 2,
     "label": "Shell course 2",
     "h": 3200,
@@ -636,6 +1463,183 @@
    null,
    null,
    null
-  ]
+  ],
+  "calc": {
+   "years": 20,
+   "stprYears": null,
+   "Or": 10,
+   "mrtBottom": 2.5,
+   "mrtAnnular": null,
+   "annCA": null,
+   "czDist": 75,
+   "czLimit": null,
+   "czLimitReason": "",
+   "shellTmin": null,
+   "mflThresholdPct": 20,
+   "coated": false,
+   "coatConfirmed": false,
+   "cp": false,
+   "rbi": false,
+   "includeUnverified": false,
+   "stprOverride": null,
+   "uprOverride": null,
+   "autoPatch": true,
+   "patchL": 304.8,
+   "patchW": 304.8,
+   "patchMargin": 50,
+   "patchT": 6.35
+  },
+  "rpb": false,
+  "floorLimits": {
+   "bottom": 2.5,
+   "critical": 2.5
+  },
+  "floorApp": {
+   "on": false,
+   "areas": {
+    "bottom": {
+     "k": "bottom",
+     "label": "Bottom plates",
+     "nom": 6,
+     "limit": 2.5,
+     "src": "API 653 page / entered"
+    },
+    "critical": {
+     "k": "critical",
+     "label": "Critical zone",
+     "nom": 6,
+     "limit": 2.5,
+     "src": "§4.4.5.4 (course 1 t-min calculated (§4.3.3))"
+    }
+   },
+   "locs": [],
+   "svc": {
+    "years": 22,
+    "src": "entered"
+   },
+   "scenarios": [
+    {
+     "id": "sc-asfound",
+     "name": "As found",
+     "rule": "none",
+     "below": null,
+     "lining": false,
+     "cp": false,
+     "noBasis": false,
+     "years": 22,
+     "Or": 10,
+     "thrRate": 0.05454545454545454,
+     "repaired": [],
+     "rounds": [],
+     "pruned": [],
+     "StPr": 0,
+     "UPr": 0.05454545454545454,
+     "stFrom": null,
+     "upFrom": "threshold",
+     "K": 0.05454545454545454,
+     "areas": [
+      {
+       "k": "bottom",
+       "label": "Bottom plates",
+       "nom": 6,
+       "limit": 2.5,
+       "src": "API 653 page / entered",
+       "RT": 6,
+       "from": null,
+       "MRT": 5.454545454545455,
+       "OrMax": 64.16666666666667,
+       "ok": true
+      }
+     ],
+     "ok": true,
+     "life": 64.16666666666667,
+     "lifeArea": "bottom",
+     "cap": 20,
+     "interval": 20,
+     "due": "2046-11-20"
+    },
+    {
+     "id": "sc-target",
+     "name": "Repair for the target interval",
+     "rule": "target",
+     "below": null,
+     "lining": false,
+     "cp": false,
+     "noBasis": false,
+     "years": 22,
+     "Or": 10,
+     "thrRate": 0.05454545454545454,
+     "repaired": [],
+     "rounds": [],
+     "pruned": [],
+     "StPr": 0,
+     "UPr": 0.05454545454545454,
+     "stFrom": null,
+     "upFrom": "threshold",
+     "K": 0.05454545454545454,
+     "areas": [
+      {
+       "k": "bottom",
+       "label": "Bottom plates",
+       "nom": 6,
+       "limit": 2.5,
+       "src": "API 653 page / entered",
+       "RT": 6,
+       "from": null,
+       "MRT": 5.454545454545455,
+       "OrMax": 64.16666666666667,
+       "ok": true
+      }
+     ],
+     "ok": true,
+     "life": 64.16666666666667,
+     "lifeArea": "bottom",
+     "cap": 20,
+     "interval": 20,
+     "due": "2046-11-20"
+    },
+    {
+     "id": "sc-lined",
+     "name": "Repair and line the floor",
+     "rule": "target",
+     "below": null,
+     "lining": true,
+     "cp": false,
+     "noBasis": false,
+     "years": 22,
+     "Or": 10,
+     "thrRate": 0.05454545454545454,
+     "repaired": [],
+     "rounds": [],
+     "pruned": [],
+     "StPr": 0,
+     "UPr": 0.05454545454545454,
+     "stFrom": "lining",
+     "upFrom": "threshold",
+     "K": 0.05454545454545454,
+     "areas": [
+      {
+       "k": "bottom",
+       "label": "Bottom plates",
+       "nom": 6,
+       "limit": 2.5,
+       "src": "API 653 page / entered",
+       "RT": 6,
+       "from": null,
+       "MRT": 5.454545454545455,
+       "OrMax": 64.16666666666667,
+       "ok": true
+      }
+     ],
+     "ok": true,
+     "life": 64.16666666666667,
+     "lifeArea": "bottom",
+     "cap": 20,
+     "interval": 20,
+     "due": "2046-11-20"
+    }
+   ],
+   "warnings": []
+  }
  }
 }

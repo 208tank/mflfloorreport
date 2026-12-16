@@ -19,15 +19,26 @@
 import { coursesWithElev, courseSummary } from './shell.js';
 import { designBasis, fillFromT, defaultJoint } from './design.js';
 import { jointE, jointLabel } from './tables.js';
-import { shellIntervals653 } from './smallcalc.js';
+import { shellIntervals653, addYears } from './smallcalc.js';
+import { annularLimit, czLimitParts, defaultCalc, minT } from './calc.js';
 
 const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(+v) ? null : +v);
 const pos = (v) => { const n = num(v); return n !== null && n > 0 ? n : null; };
 let seq = 0;
 const lid = () => 'tm' + Date.now().toString(36) + (seq++).toString(36) + Math.random().toString(36).slice(2, 5);
 
-/** job.tmin: years in service (blank: from the year built), per-course readings by course id, other lines, notes. */
-export const defaultTmin = () => ({ yrs: null, shell: {}, lines: [], notes: '' });
+/** Floor (v3.48, schema 11): the bottom evaluated by API 653 §4.4.5 from typed locations, under repair scenarios. */
+export const FLOOR_AREAS = [['bottom', 'Bottom plate'], ['annular', 'Annular plate'], ['critical', 'Critical zone']];
+export const FLOOR_SIDES = [['ps', 'Product side (top)'], ['ss', 'Soil side (bottom)'], ['gen', 'UT, side not known']];
+export const FLOOR_RULES = [['none', 'No repairs'], ['target', 'Repair what fails at Oᵣ'], ['below', 'Repair all below a thickness']];
+export const newLoc = (o = {}) => ({ id: lid(), label: '', area: 'bottom', side: 'ss', rem: null, ...o });
+export const newScenario = (o = {}) => ({ id: lid(), name: '', rule: 'target', below: null, lining: false, cp: false, ...o });
+export const defaultFloor = () => ({ on: false, annular: false, mfl: true, locs: [], sc: [
+  // fixed ids, so a job is the same every time it is loaded (revisions and the audit trail compare by id)
+  newScenario({ id: 'sc-asfound', name: 'As found', rule: 'none' }), newScenario({ id: 'sc-target', name: 'Repair for the target interval', rule: 'target' }), newScenario({ id: 'sc-lined', name: 'Repair and line the floor', rule: 'target', lining: true })] });
+
+/** job.tmin: years in service (blank: from the year built), per-course readings by course id, other lines, notes, floor. */
+export const defaultTmin = () => ({ yrs: null, shell: {}, lines: [], notes: '', floor: defaultFloor() });
 export const newLine = (o = {}) => ({ id: lid(), comp: '', loc: '', tNom: null, prev: null, act: null, tMin: null, yrs: null, note: '', ...o });
 
 export function migrateTmin(t) {
@@ -37,8 +48,17 @@ export function migrateTmin(t) {
     ...d, ...t,
     shell: t.shell && typeof t.shell === 'object' && !Array.isArray(t.shell) ? t.shell : {},
     lines: Array.isArray(t.lines) ? t.lines.filter((x) => x && typeof x === 'object') : [],
-    notes: typeof t.notes === 'string' ? t.notes : ''
+    notes: typeof t.notes === 'string' ? t.notes : '', floor: migrateFloor(t.floor)
   };
+}
+
+function migrateFloor(f) {
+  const d = defaultFloor();
+  if (!f || typeof f !== 'object' || Array.isArray(f)) return d;
+  const keep = (a, ok) => (Array.isArray(a) ? a.filter((x) => x && typeof x === 'object' && x.id && ok(x)) : null);
+  return { ...d, ...f, on: !!f.on, annular: !!f.annular, mfl: f.mfl !== false,
+    locs: keep(f.locs, (x) => FLOOR_AREAS.some(([k]) => k === x.area) && FLOOR_SIDES.some(([k]) => k === x.side)) ?? [],
+    sc: keep(f.sc, (x) => FLOOR_RULES.some(([k]) => k === x.rule)) ?? d.sc };
 }
 
 /** Years in service for the corrosion rate: entered, else the inspection year less a four-digit year built. */
@@ -106,4 +126,104 @@ export function tminCalc(job) {
   }
   if ([...courses, ...lines].some((c) => c.act !== null && c.prev === null && c.years === null)) warnings.push('Enter the years in service (or the year built) for the corrosion rates.');
   return { svc, B, courses, gov, intervals: iv, fillProd: minOf('fillProd'), fillHydro: minOf('fillHydro'), lines, warnings };
+}
+
+/* ---------------------------------------------------------------------------------- floor --- */
+//
+// API 653 §4.4.5, the same rules as the full evaluation (calc.js api653) applied to typed locations instead of mapped
+// indications:
+//   MRT = min(RTbc, RTip) − Oᵣ × (StPᵣ + UPᵣ), per area (bottom, annular, critical zone), against the area's limit.
+//   RT of an area: the least remaining thickness of its unrepaired locations (any side), else its nominal.
+//   StPᵣ: largest product-side loss / years of the unrepaired locations; 0 with a lining (expected life ≥ Oᵣ).
+//   UPᵣ: largest soil-side loss / years, repaired locations included (a patch does not stop soil-side corrosion,
+//     §4.4.5.1 Note 1), and not less than the MFL threshold rate (nominal × threshold % / years) when the floor was
+//     MFL-scanned; 0 with effective CP / the cause of soil-side corrosion removed.
+//   Repairs (welded, §4.4.5.5) take a location out of RT. "Repair what fails at Oᵣ" repeats: repair the location
+//   furthest below its limit at Oᵣ, re-derive the rates; then drops any repair not needed (calc.js does the same).
+//   Remaining life = the largest Oᵣ every area allows, (RT − limit) / (StPᵣ + UPᵣ); next internal inspection = the
+//   lesser of that and 20 years (30 with a release prevention barrier), §6.4.2.2.1.
+// Years: the years in service of the t-min page (serviceYears). Limits: the job's API 653 settings (job.calc), the
+// annular limit by §4.4.6 and the critical zone limit by §4.4.5.4 (course 1 t-min from the shell courses).
+
+/** Nominal thickness, limit and label of each floor area. */
+export function floorAreas(job) {
+  const C = { ...defaultCalc(), ...job.calc }, F = job.tmin?.floor || defaultFloor();
+  const tB = pos(job.tank?.tBottom), tA = pos(job.tank?.tAnnular) ?? tB;
+  const mBot = pos(C.mrtBottom) ?? minT(job), ann = annularLimit(job), cz = czLimitParts(job), czLim = pos(C.czLimit) ?? cz.value;
+  const out = { bottom: { k: 'bottom', label: 'Bottom plates', nom: tB, limit: mBot, src: pos(C.mrtBottom) ? 'API 653 page / entered' : 'Table 4.4 minimum' } };
+  if (F.annular) out.annular = { k: 'annular', label: 'Annular plates', nom: tA, limit: ann.t, src: ann.src === 'entered' ? 'entered' : `§4.4.6 (${ann.src})` };
+  const base = F.annular ? out.annular : out.bottom;
+  out.critical = { k: 'critical', label: 'Critical zone', nom: base.nom, limit: Math.max(czLim, base.limit), src: pos(C.czLimit) ? 'entered' : `§4.4.5.4 (${cz.stSrc})` };
+  return out;
+}
+
+/** One location's area (annular falls back to bottom without an annular ring), loss and its rate basis. */
+function locOf(x, A) {
+  const area = A[x.area] ? x.area : 'bottom', nom = A[area].nom, rem = num(x.rem);
+  const loss = nom !== null && rem !== null ? Math.max(0, nom - rem) : null;
+  return { id: x.id, label: x.label || '', area, side: x.side, rem, nom, loss, top: x.side === 'ps' ? loss ?? 0 : 0, bot: x.side === 'ss' ? loss ?? 0 : 0, limit: A[area].limit };
+}
+
+/** Evaluate one repair scenario. */
+export function floorScenario(job, sc, svc = serviceYears(job)) {
+  const C = { ...defaultCalc(), ...job.calc }, F = job.tmin?.floor || defaultFloor(), A = floorAreas(job);
+  const years = svc.years, Or = num(C.Or) ?? 0, thr = num(C.mflThresholdPct);
+  const locs = (F.locs || []).map((x) => locOf(x, A)).filter((l) => l.rem !== null);
+  const noBasis = !(years > 0) && !(sc.lining && sc.cp);
+  const thrRate = F.mfl && !sc.cp && thr > 0 && years > 0 ? Math.max(0, ...Object.values(A).filter((a) => a.k !== 'critical').map((a) => (a.nom ?? 0) * thr / 100 / years)) : 0;
+  const rates = (rep) => {
+    let st = 0, up = 0, stFrom = null, upFrom = null;
+    if (years > 0) for (const l of locs) {
+      if (!rep.has(l.id) && l.top / years > st) { st = l.top / years; stFrom = l; }
+      if (l.bot / years > up) { up = l.bot / years; upFrom = l; }
+    }
+    if (thrRate > up) { up = thrRate; upFrom = 'threshold'; }
+    if (sc.lining) { st = 0; stFrom = 'lining'; }
+    if (sc.cp) { up = 0; upFrom = 'cp'; }
+    return { StPr: st, UPr: up, stFrom, upFrom };
+  };
+  const rep = new Set(), rounds = [], pruned = [];
+  if (sc.rule === 'below') { const b = pos(sc.below); if (b !== null) for (const l of locs) if (l.rem < b - 1e-9) rep.add(l.id); }
+  if (sc.rule === 'target' && !noBasis) {
+    const auto = new Set();
+    for (let g = 0; g <= locs.length; g++) {
+      const r = rates(rep), k = r.StPr + r.UPr;
+      let worst = null, wm = 0;
+      for (const l of locs) { if (rep.has(l.id)) continue; const m = l.rem - Or * k - l.limit; if (m < -1e-9 && (!worst || m < wm)) { worst = l; wm = m; } }
+      if (!worst) break;
+      rounds.push({ id: worst.id, label: worst.label, rem: worst.rem, K: k, projected: worst.rem - Or * k, limit: worst.limit });
+      rep.add(worst.id); auto.add(worst.id);
+    }
+    const allPass = (set) => { const r = rates(set), k = r.StPr + r.UPr; return locs.every((l) => set.has(l.id) || l.rem - Or * k - l.limit >= -1e-9); };
+    for (const id of [...auto].sort((a, b) => locs.find((l) => l.id === b).rem - locs.find((l) => l.id === a).rem)) {
+      rep.delete(id); if (allPass(rep)) pruned.push(id); else rep.add(id);
+    }
+  }
+  const R = rates(rep), K = R.StPr + R.UPr;
+  const areas = Object.values(A).filter((a) => a.k !== 'critical' || locs.some((l) => l.area === 'critical')).map((a) => {
+    // a critical-zone location is also on its plate area (annular, else bottom), as in calc.js api653
+    const un = locs.filter((l) => !rep.has(l.id) && (l.area === a.k || (l.area === 'critical' && a.k === (A.annular ? 'annular' : 'bottom'))));
+    const RT = un.length ? Math.min(a.nom ?? Infinity, ...un.map((l) => l.rem)) : a.nom;
+    const from = un.length ? un.reduce((m, l) => (l.rem < m.rem ? l : m)) : null;
+    const MRT = RT === null || noBasis ? null : RT - Or * K;
+    const OrMax = RT === null || noBasis ? null : K > 0 ? Math.max(0, (RT - a.limit) / K) : RT >= a.limit - 1e-9 ? Infinity : 0;
+    return { ...a, RT, from, MRT, OrMax, ok: MRT === null ? null : MRT >= a.limit - 1e-9 };
+  });
+  const lifeArea = areas.filter((a) => a.OrMax !== null).reduce((m, a) => (!m || a.OrMax < m.OrMax ? a : m), null);
+  const life = lifeArea ? lifeArea.OrMax : null, cap = job.tank?.rpb ? 30 : 20;
+  const interval = life === null ? null : Math.min(cap, life);
+  return { id: sc.id, name: sc.name || '', rule: sc.rule, below: pos(sc.below), lining: !!sc.lining, cp: !!sc.cp, noBasis, years, Or, thrRate,
+    repaired: locs.filter((l) => rep.has(l.id)), rounds, pruned, StPr: R.StPr, UPr: R.UPr, stFrom: R.stFrom, upFrom: R.upFrom, K, areas,
+    ok: areas.every((a) => a.ok !== false) && !noBasis, life, lifeArea: lifeArea?.k || '', cap, interval, due: interval === null ? '' : addYears(job.info?.inspDate || '', interval) };
+}
+
+/** The floor part of the t-min tool: areas, locations and every scenario. */
+export function floorCalc(job) {
+  const F = job.tmin?.floor || defaultFloor(), svc = serviceYears(job), A = floorAreas(job);
+  const locs = (F.locs || []).map((x) => locOf(x, A));
+  const warnings = [];
+  if (!(A.bottom.nom > 0)) warnings.push('Enter the bottom nominal thickness.');
+  if (!(svc.years > 0)) warnings.push('Enter the years in service (or the year built) for the floor corrosion rates.');
+  if (F.annular && !(num(job.calc?.mrtAnnular) > 0) && annularLimit(job).unset) warnings.push('Annular limit: the Table 4.5 value needs the shell courses, product SG and fill height; the bottom minimum is used until then (or enter the limit).');
+  return { on: !!F.on, areas: A, locs, svc, scenarios: (F.sc || []).map((sc) => floorScenario(job, sc, svc)), warnings };
 }

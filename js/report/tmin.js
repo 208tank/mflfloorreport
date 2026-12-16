@@ -5,7 +5,7 @@
 import { assembleReport, layoutOf, numbering } from './frame.js';
 import { block, step } from './calcapp.js';
 import { SMALL_CSS } from './small.js';
-import { STATUS, tminCalc } from '../tmin.js';
+import { FLOOR_RULES, FLOOR_SIDES, STATUS, floorCalc, tminCalc } from '../tmin.js';
 import { rlText } from '../smallcalc.js';
 import { jointLabel } from '../tables.js';
 import { personName } from '../personnel.js';
@@ -30,6 +30,21 @@ export function buildTminReport(job, company, opts = {}) {
   const insp = personName(job, 'insp653') || job.status?.inspector || '';
   const courses = R.courses.slice().reverse(); // top course first, as on the screen
 
+  const FC = floorCalc(job), rate = (v) => fmtRate(v, job, false);
+  const lifeTxt = (r) => (r.noBasis ? '—' : r.life === Infinity ? 'no loss' : yr(r.life));
+  const ruleTxt = (r) => `${(FLOOR_RULES.find(([k]) => k === r.rule) || [])[1] || ''}${r.rule === 'below' ? ` ${t(r.below)} ${U.t}` : ''}${r.lining ? '; lining' : ''}${r.cp ? '; CP / cause removed' : ''}`;
+
+  /* ---- floor (v3.48): locations and the repair scenarios ---- */
+  const floorResults = () => {
+    const A = FC.areas, sideTxt = (k) => (FLOOR_SIDES.find(([x]) => x === k) || [])[1] || k;
+    const areaT = `<table class="grid small"><thead><tr><th>Area</th><th class="n">Nominal (${U.t})</th><th class="n">Limit (${U.t})</th><th>Limit from</th></tr></thead><tbody>${Object.values(A).filter((a) => a.k !== 'critical' || FC.locs.some((l) => l.area === 'critical')).map((a) => `<tr><td>${h(a.label)}</td><td class="n">${t(a.nom)}</td><td class="n">${t(a.limit)}</td><td>${h(a.src)}</td></tr>`).join('')}</tbody></table>`;
+    const locT = FC.locs.length ? `${N.table('Floor locations')}<table class="grid small"><thead><tr><th>Location</th><th>Area</th><th>Side</th><th class="n">Remaining (${U.t})</th><th class="n">Loss (${U.t})</th></tr></thead><tbody>${FC.locs.map((l) => `<tr><td>${h(l.label || '—')}</td><td>${h(A[l.area]?.label || l.area)}</td><td>${h(sideTxt(l.side))}</td><td class="n">${t(l.rem)}</td><td class="n">${t(l.loss)}</td></tr>`).join('')}</tbody></table>` : '<p class="sm-n">No locations: the floor is evaluated at its nominal thickness.</p>';
+    const scT = `${N.table('Floor repair scenarios at the target interval')}<table class="grid small wrap tm-r"><thead><tr><th>Scenario</th><th>Repairs and treatment</th><th class="n">Repaired</th><th class="n">StPᵣ (${U.rate})</th><th class="n">UPᵣ (${U.rate})</th><th class="n">MRT at Oᵣ, governing (${U.t})</th><th class="n">Remaining life (yr)</th><th class="n">Next internal</th><th>At Oᵣ</th></tr></thead><tbody>
+      ${FC.scenarios.map((r, i) => { const g = r.areas.find((a) => a.k === r.lifeArea); return `<tr data-k="sc-${i + 1}"><td>${h(r.name || `Scenario ${i + 1}`)}</td><td>${h(ruleTxt(r))}</td><td class="n">${r.repaired.length}${r.repaired.length ? `<br><small>${h(r.repaired.map((l) => l.label || '?').join(', '))}</small>` : ''}</td><td class="n" data-c="st">${rate(r.StPr)}</td><td class="n" data-c="up">${rate(r.UPr)}</td><td class="n" data-c="mrt">${g ? `${t(g.MRT)} <small>(${h(g.label)})</small>` : '—'}</td><td class="n" data-c="life"><b>${lifeTxt(r)}</b></td><td class="n" data-c="iv">${r.interval == null ? '—' : `${yr(r.interval)} yr<br><small>${h(r.due)}</small>`}</td><td>${r.noBasis ? '<span class="sm-warn">Not evaluated</span>' : r.ok ? '<span class="sm-ok">OK</span>' : '<b class="sm-bad">Below limit</b>'}</td></tr>`; }).join('')}
+      </tbody></table><p class="sm-n">Target interval Oᵣ = ${FC.scenarios[0]?.Or ?? job.calc?.Or} years. Remaining life is the largest Oᵣ every area allows; the next internal inspection is the lesser of that and ${job.tank?.rpb ? 30 : 20} years (§6.4.2.2.1). A lining assumes an expected life of at least Oᵣ.</p>`;
+    return `${N.sub('Floor — API 653 §4.4.5')}${FC.warnings.length ? `<ul class="tm-warn">${FC.warnings.map((w) => `<li>${h(w)}</li>`).join('')}</ul>` : ''}${areaT}${locT}${scT}`;
+  };
+
   /* ---- 1 Results ---- */
   const resultsCh = () => {
     const head = `<table class="sm-head"><tbody>
@@ -49,15 +64,16 @@ export function buildTminReport(job, company, opts = {}) {
     const ivT = courses.length ? `${N.sub('Inspection intervals')}${N.table('API 653 shell intervals from the course with the shortest remaining life')}<table class="grid small wrap"><thead><tr><th>Interval</th><th class="n">Years</th><th>Due</th><th>Basis</th></tr></thead><tbody>
       ${ivRow('UT thickness', Iv.ut, 'iv-ut')}${ivRow('External (in service)', Iv.ext, 'iv-ext')}</tbody></table>
       ${R.fillProd ? `<p class="sm-n">Maximum product fill height supported by the minimum readings: <b>${big(R.fillProd.v)}</b> (course ${R.fillProd.course})${R.B.fill > 0 && R.fillProd.v < R.B.fill - 1 ? ` — <b class="sm-bad">below the ${big(R.B.fill)} fill height used</b>` : ''}; hydrostatic test height <b>${big(R.fillHydro?.v)}</b> (course ${R.fillHydro?.course ?? '—'}).</p>` : ''}` : '';
+    const floorT = FC.on ? floorResults() : '';
     const notes = String(job.tmin?.notes || '').trim();
     const sign = `${N.sub('Notes and sign-off')}${notes ? notes.split(/\n{2,}/).map((p) => `<p>${h(p).replace(/\n/g, '<br>')}</p>`).join('') : '<p class="sm-n">No notes.</p>'}
       <table class="sm-head tm-sign"><tbody>${c4([['Prepared by', h(insp)], ['Signature and date', '']])}${c4([['Checked by', h(job.status?.reviewer || '')], ['Signature and date', '']])}</tbody></table>`;
-    return `<section>${head}${R.warnings.length ? `<ul class="tm-warn">${R.warnings.map((w) => `<li>${h(w)}</li>`).join('')}</ul>` : ''}${shellT}${otherT}${ivT}${sign}</section>`;
+    return `<section>${head}${R.warnings.length ? `<ul class="tm-warn">${R.warnings.map((w) => `<li>${h(w)}</li>`).join('')}</ul>` : ''}${shellT}${otherT}${ivT}${floorT}${sign}</section>`;
   };
 
   /* ---- 2 Calculation (five parts) ---- */
   const calcCh = () => {
-    if (!courses.length && !R.lines.length) return '';
+    if (!courses.length && !R.lines.length) return FC.on ? floorCalcHTML() : '';
     const B = R.B, Dft = B.D / 304.8, Dm = B.D / 1000;
     const inputs = [
       ['Tank diameter D', big(B.D), 'S', 'Entered'], ['Product specific gravity G', B.G ?? '—', 'S', 'Entered'],
@@ -106,7 +122,35 @@ export function buildTminReport(job, company, opts = {}) {
       ...R.courses.filter((c) => c.act != null).map((c) => [`Shell course ${c.course}`, `${t(c.act)} ${U.t}; RL ${rl(c)} yr`, c.tMin != null ? `t-min ${t(c.tMin)} ${U.t}` : '—', stTxt(c.status), `res-${c.course}`]),
       ...R.lines.filter((x) => x.act != null).map((x, i) => [h(x.label), `${t(x.act)} ${U.t}; RL ${rl(x)} yr`, x.tMin != null ? `t-min ${t(x.tMin)} ${U.t}` : '—', stTxt(x.status), `lres-${i + 1}`]),
     ];
-    return `<section>${block(N, { name: 't-min and remaining life', inputs, assumptions, refs, working, results, assess: undefined })}</section>`;
+    return `<section>${block(N, { name: 't-min and remaining life', inputs, assumptions, refs, working, results, assess: undefined })}</section>${FC.on ? floorCalcHTML() : ''}`;
+  };
+
+  /* ---- floor: the §4.4.5 working, scenario by scenario ---- */
+  const floorCalcHTML = () => {
+    const A = FC.areas, years = FC.svc.years;
+    const inputs = [['Bottom nominal t', `${t(A.bottom.nom)} ${U.t}`, 'S', 'Entered'], ...(A.annular ? [['Annular nominal t', `${t(A.annular.nom)} ${U.t}`, 'S', 'Entered']] : []),
+      ['Years in service (rate basis)', years == null ? '—' : yr(years), FC.svc.src === 'entered' ? 'S' : 'C', h(FC.svc.src)], ['Target interval Oᵣ', `${FC.scenarios[0]?.Or ?? '—'} yr`, 'S', 'Entered'],
+      ...Object.values(A).map((a) => [`${a.label} limit`, `${t(a.limit)} ${U.t}`, a.src === 'entered' ? 'S' : 'T', h(a.src)]),
+      ['MFL threshold', job.tmin.floor.mfl ? `${job.calc?.mflThresholdPct ?? 20} % of nominal` : 'not scanned', 'S', '§4.4.5.1 Note 1'],
+      ...FC.locs.map((l) => [`Location ${h(l.label || '?')} (${h(A[l.area]?.label || l.area)}, ${l.side.toUpperCase()})`, `${t(l.rem)} ${U.t}`, 'M', 'UT / VT prove-up'])];
+    const assumptions = ['Locations are as typed; the floor elsewhere is at its nominal thickness.', 'Repairs are welded patches (§4.4.5.5): a repaired location leaves RT. Soil-side corrosion under a patch keeps its rate in UPᵣ unless CP or the cause removed is ticked.', 'A lining sets StPᵣ = 0 and is assumed to last at least Oᵣ.', 'A critical-zone location also counts in the RT of its plate area.'];
+    const refs = ['API 653 §4.4.5 and §4.4.5.1 Note 1', '§4.4.5.4 (critical zone)', '§4.4.5.5 (welded repairs)', '§4.4.6 / Table 4.5 (annular plates)', 'Table 4.4 (bottom minimum)', '§6.4.2.2.1 (maximum interval)'];
+    const working = () => FC.scenarios.map((r, i) => {
+      const o = [`<p class="calc-sub"><b>${h(r.name || `Scenario ${i + 1}`)}</b> — ${h(ruleTxt(r))}</p>`];
+      if (r.noBasis) { o.push('<p class="note">Not evaluated: no years in service for the rates.</p>'); return o.join(''); }
+      r.rounds.forEach((x, k) => o.push(step(`Repair round ${k + 1}`, 'worst location below its limit at Oᵣ', `${h(x.label || '?')}: ${t(x.rem)} − ${r.Or} × ${rate(x.K)} = ${t(x.projected)} < ${t(x.limit)}`, 'repair', `fsc-${i + 1}-r${k + 1}`)));
+      if (r.pruned.length) o.push(`<p class="note">Not needed once the others are repaired, so dropped: ${h(r.pruned.map((id) => FC.locs.find((l) => l.id === id)?.label || '?').join(', '))}.</p>`);
+      const st = r.stFrom && typeof r.stFrom === 'object', up = r.upFrom && typeof r.upFrom === 'object';
+      o.push(step('StPᵣ', r.lining ? 'lining: 0' : 'largest product-side loss / years (unrepaired)', st ? `${t(r.stFrom.loss)} / ${yr(years)} (${h(r.stFrom.label || '?')})` : '', `${rate(r.StPr)} ${U.rate}`, `fsc-${i + 1}-st`));
+      o.push(step('UPᵣ', r.cp ? 'CP / cause removed: 0' : 'largest soil-side loss / years, not less than the MFL threshold rate', up ? `${t(r.upFrom.loss)} / ${yr(years)} (${h(r.upFrom.label || '?')})` : r.upFrom === 'threshold' ? `nominal × ${job.calc?.mflThresholdPct ?? 20} % / ${yr(years)}` : '', `${rate(r.UPr)} ${U.rate}`, `fsc-${i + 1}-up`));
+      for (const a of r.areas) {
+        o.push(step(`${a.label}: MRT`, 'RT − Oᵣ × (StPᵣ + UPᵣ)', `${t(a.RT)} − ${r.Or} × ${rate(r.K)}${a.from ? ` (RT at ${h(a.from.label || '?')})` : ' (RT = nominal)'}`, `${t(a.MRT)} ${U.t} vs ${t(a.limit)}`, `fsc-${i + 1}-${a.k}`));
+        o.push(step(`${a.label}: largest Oᵣ`, '(RT − limit) / (StPᵣ + UPᵣ)', r.K > 0 ? `(${t(a.RT)} − ${t(a.limit)}) / ${rate(r.K)}` : 'no corrosion rate', a.OrMax === Infinity ? 'no limit' : `${yr(a.OrMax)} yr`, `fsc-${i + 1}-${a.k}-or`));
+      }
+      return o.join('');
+    }).join('');
+    const results = FC.scenarios.map((r, i) => [h(r.name || `Scenario ${i + 1}`), `${lifeTxt(r)} yr; next internal ${r.interval == null ? '—' : yr(r.interval) + ' yr'}`, `Oᵣ ${r.Or} yr`, r.noBasis ? 'Not evaluated' : r.ok ? '<span class="sm-ok">OK</span>' : '<b class="sm-bad">Below limit</b>', `fres-${i + 1}`]);
+    return `<section>${N.sub('Floor — API 653 §4.4.5')}${block(N, { name: 'Floor', inputs, assumptions, refs, working, results, assess: undefined })}</section>`;
   };
 
   const base = layoutOf(opts);

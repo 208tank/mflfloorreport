@@ -1,8 +1,8 @@
 # t-min and remaining life hand check (v3.44)
 
-Independent recalculation of the t-min fixtures (`tests/tmin/tmin-imperial.json`, `tests/tmin/tmin-metric.json`) by `tmin_handcheck.py` from the raw inputs, compared with the app (`js/tmin.js`). Allowable stresses and joint efficiencies are taken from the app as inputs (table lookups).
+Independent recalculation of the t-min fixtures, including the floor repair scenarios (API 653 §4.4.5), (`tests/tmin/tmin-imperial.json`, `tests/tmin/tmin-metric.json`) by `tmin_handcheck.py` from the raw inputs, compared with the app (`js/tmin.js`). Allowable stresses, joint efficiencies and the floor area limits are taken from the app as inputs (table lookups and the §4.4.5.4 / §4.4.6 rules, checked in R5).
 
-**79 of 79 values agree.**
+**139 of 139 values agree.**
 
 | Fixture | Quantity | Hand | App | Unit | |
 |---|---|---|---|---|---|
@@ -85,3 +85,63 @@ Independent recalculation of the t-min fixtures (`tests/tmin/tmin-imperial.json`
 | metric | external interval (§6.3.2.1) | 0 | 0 | yr | ✓ |
 | metric | UT thickness due date | 2026-11-20 | 2026-11-20 |  | ✓ |
 | metric | external due date | 2026-11-20 | 2026-11-20 |  | ✓ |
+| imperial floor | As found: repaired |  |  |  | ✓ |
+| imperial floor | As found: StPr | 0.00266667 | 0.00266667 | in/yr | ✓ |
+| imperial floor | As found: UPr | 0.00433333 | 0.00433333 | in/yr | ✓ |
+| imperial floor | As found: bottom RT | 0.12 | 0.12 | in | ✓ |
+| imperial floor | As found: bottom MRT at Or | 0.05 | 0.05 | in | ✓ |
+| imperial floor | As found: bottom largest Or | 2.85714 | 2.85714 | yr | ✓ |
+| imperial floor | As found: annular RT | 0.24 | 0.24 | in | ✓ |
+| imperial floor | As found: annular MRT at Or | 0.17 | 0.17 | in | ✓ |
+| imperial floor | As found: annular largest Or | 10 | 10 | yr | ✓ |
+| imperial floor | As found: critical RT | 0.26 | 0.26 | in | ✓ |
+| imperial floor | As found: critical MRT at Or | 0.19 | 0.19 | in | ✓ |
+| imperial floor | As found: critical largest Or | 12.8571 | 12.8571 | yr | ✓ |
+| imperial floor | As found: remaining life | 2.85714 | 2.85714 | yr | ✓ |
+| imperial floor | As found: next internal (§6.4.2.2.1) | 2.85714 | 2.85714 | yr | ✓ |
+| imperial floor | As found: due date | 2029-10-10 | 2029-10-10 |  | ✓ |
+| imperial floor | Repair for Or: repaired | F2,F3 | F2,F3 |  | ✓ |
+| imperial floor | Repair for Or: StPr | 0.00266667 | 0.00266667 | in/yr | ✓ |
+| imperial floor | Repair for Or: UPr | 0.00433333 | 0.00433333 | in/yr | ✓ |
+| imperial floor | Repair for Or: bottom RT | 0.17 | 0.17 | in | ✓ |
+| imperial floor | Repair for Or: bottom MRT at Or | 0.1 | 0.1 | in | ✓ |
+| imperial floor | Repair for Or: bottom largest Or | 10 | 10 | yr | ✓ |
+| imperial floor | Repair for Or: annular RT | 0.24 | 0.24 | in | ✓ |
+| imperial floor | Repair for Or: annular MRT at Or | 0.17 | 0.17 | in | ✓ |
+| imperial floor | Repair for Or: annular largest Or | 10 | 10 | yr | ✓ |
+| imperial floor | Repair for Or: critical RT | 0.26 | 0.26 | in | ✓ |
+| imperial floor | Repair for Or: critical MRT at Or | 0.19 | 0.19 | in | ✓ |
+| imperial floor | Repair for Or: critical largest Or | 12.8571 | 12.8571 | yr | ✓ |
+| imperial floor | Repair for Or: remaining life | 10 | 10 | yr | ✓ |
+| imperial floor | Repair for Or: next internal (§6.4.2.2.1) | 10 | 10 | yr | ✓ |
+| imperial floor | Repair for Or: due date | 2036-11-30 | 2036-11-30 |  | ✓ |
+| imperial floor | Repair and line: repaired | F2 | F2 |  | ✓ |
+| imperial floor | Repair and line: StPr | 0 | 0 | in/yr | ✓ |
+| imperial floor | Repair and line: UPr | 0.00433333 | 0.00433333 | in/yr | ✓ |
+| imperial floor | Repair and line: bottom RT | 0.16 | 0.16 | in | ✓ |
+| imperial floor | Repair and line: bottom MRT at Or | 0.116667 | 0.116667 | in | ✓ |
+| imperial floor | Repair and line: bottom largest Or | 13.8462 | 13.8462 | yr | ✓ |
+| imperial floor | Repair and line: annular RT | 0.24 | 0.24 | in | ✓ |
+| imperial floor | Repair and line: annular MRT at Or | 0.196667 | 0.196667 | in | ✓ |
+| imperial floor | Repair and line: annular largest Or | 16.1538 | 16.1538 | yr | ✓ |
+| imperial floor | Repair and line: critical RT | 0.26 | 0.26 | in | ✓ |
+| imperial floor | Repair and line: critical MRT at Or | 0.216667 | 0.216667 | in | ✓ |
+| imperial floor | Repair and line: critical largest Or | 20.7692 | 20.7692 | yr | ✓ |
+| imperial floor | Repair and line: remaining life | 13.8462 | 13.8462 | yr | ✓ |
+| imperial floor | Repair and line: next internal (§6.4.2.2.1) | 13.8462 | 13.8462 | yr | ✓ |
+| imperial floor | Repair and line: due date | 2040-10-05 | 2040-10-05 |  | ✓ |
+| imperial floor | All below 0.18 in, CP: repaired | F1,F2,F3 | F1,F2,F3 |  | ✓ |
+| imperial floor | All below 0.18 in, CP: StPr | 0.00175 | 0.00175 | in/yr | ✓ |
+| imperial floor | All below 0.18 in, CP: UPr | 0 | 0 | in/yr | ✓ |
+| imperial floor | All below 0.18 in, CP: bottom RT | 0.2 | 0.2 | in | ✓ |
+| imperial floor | All below 0.18 in, CP: bottom MRT at Or | 0.1825 | 0.1825 | in | ✓ |
+| imperial floor | All below 0.18 in, CP: bottom largest Or | 57.1429 | 57.1429 | yr | ✓ |
+| imperial floor | All below 0.18 in, CP: annular RT | 0.24 | 0.24 | in | ✓ |
+| imperial floor | All below 0.18 in, CP: annular MRT at Or | 0.2225 | 0.2225 | in | ✓ |
+| imperial floor | All below 0.18 in, CP: annular largest Or | 40 | 40 | yr | ✓ |
+| imperial floor | All below 0.18 in, CP: critical RT | 0.26 | 0.26 | in | ✓ |
+| imperial floor | All below 0.18 in, CP: critical MRT at Or | 0.2425 | 0.2425 | in | ✓ |
+| imperial floor | All below 0.18 in, CP: critical largest Or | 51.4286 | 51.4286 | yr | ✓ |
+| imperial floor | All below 0.18 in, CP: remaining life | 40 | 40 | yr | ✓ |
+| imperial floor | All below 0.18 in, CP: next internal (§6.4.2.2.1) | 20 | 20 | yr | ✓ |
+| imperial floor | All below 0.18 in, CP: due date | 2046-12-01 | 2046-12-01 |  | ✓ |

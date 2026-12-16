@@ -123,7 +123,10 @@ export const JOB_STEPS = [
     run() { /* job.quick starts as '' (a full job); nothing existing changes */ } },
   { to: 10, name: 't-min and remaining life tool: minimum readings per course, other components, years in service',
     notes: () => [],
-    run() { /* job.tmin starts empty (normalise fills it in); nothing existing changes */ } }
+    run() { /* job.tmin starts empty (normalise fills it in); nothing existing changes */ } },
+  { to: 11, name: 't-min tool: the floor by API 653 §4.4.5 with repair scenarios',
+    notes: () => [],
+    run() { /* job.tmin.floor starts empty (normalise fills it in); nothing existing changes */ } }
 ];
 export const JOB_SCHEMA = JOB_STEPS.at(-1).to;
 

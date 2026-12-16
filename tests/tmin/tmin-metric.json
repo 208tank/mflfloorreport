@@ -1,7 +1,7 @@
 {
  "id": "tmin-metric",
  "app": "tank-floor-inspector",
- "schema": 10,
+ "schema": 11,
  "created": 1797000000000,
  "updated": 1797000000000,
  "units": "metric",
@@ -60,18 +60,50 @@
  "tmin": {
   "yrs": 22,
   "shell": {
-   "c0008": {
+   "c0019": {
     "act": 7.1
    },
-   "c0009": {
+   "c0020": {
     "act": 2.2
    },
-   "c0010": {
+   "c0021": {
     "act": 6
    }
   },
   "lines": [],
-  "notes": ""
+  "notes": "",
+  "floor": {
+   "on": false,
+   "annular": false,
+   "mfl": true,
+   "locs": [],
+   "sc": [
+    {
+     "id": "sc-asfound",
+     "name": "As found",
+     "rule": "none",
+     "below": null,
+     "lining": false,
+     "cp": false
+    },
+    {
+     "id": "sc-target",
+     "name": "Repair for the target interval",
+     "rule": "target",
+     "below": null,
+     "lining": false,
+     "cp": false
+    },
+    {
+     "id": "sc-lined",
+     "name": "Repair and line the floor",
+     "rule": "target",
+     "below": null,
+     "lining": true,
+     "cp": false
+    }
+   ]
+  }
  },
  "quick": "tmin",
  "template": "",
@@ -80,25 +112,25 @@
   "items": {},
   "proj": [
    {
-    "id": "mxqfxzcgqwtjj8",
+    "id": "mxqji6c3y9et3m",
     "loc": "N",
     "t": null,
     "len": null
    },
    {
-    "id": "mxqfxzcgcisg6o",
+    "id": "mxqji6c3ywhfjf",
     "loc": "E",
     "t": null,
     "len": null
    },
    {
-    "id": "mxqfxzcgobrt77",
+    "id": "mxqji6c3b3rtta",
     "loc": "S",
     "t": null,
     "len": null
    },
    {
-    "id": "mxqfxzcg37t4gi",
+    "id": "mxqji6c3mtvps6",
     "loc": "W",
     "t": null,
     "len": null
@@ -107,25 +139,25 @@
   "opp": [],
   "tilt": [
    {
-    "id": "mxqfxzcg381j5o",
+    "id": "mxqji6c3h8ll9k",
     "loc": "N",
     "elev": null,
     "lean": null
    },
    {
-    "id": "mxqfxzcgpfxv74",
+    "id": "mxqji6c3pl1nej",
     "loc": "E",
     "elev": null,
     "lean": null
    },
    {
-    "id": "mxqfxzcgu0n4hy",
+    "id": "mxqji6c3ivn3ib",
     "loc": "S",
     "elev": null,
     "lean": null
    },
    {
-    "id": "mxqfxzcg2dyc4o",
+    "id": "mxqji6c3atgdkr",
     "loc": "W",
     "elev": null,
     "lean": null
@@ -134,25 +166,25 @@
   "level": 1219.2,
   "edge": [
    {
-    "id": "mxqfxzcgf19f44",
+    "id": "mxqji6c31j8evx",
     "st": "1",
     "max": null,
     "bo": null
    },
    {
-    "id": "mxqfxzcgim9f50",
+    "id": "mxqji6c3k5uhy5",
     "st": "2",
     "max": null,
     "bo": null
    },
    {
-    "id": "mxqfxzcgfhv4ch",
+    "id": "mxqji6c3wwxh4s",
     "st": "3",
     "max": null,
     "bo": null
    },
    {
-    "id": "mxqfxzcgwpdded",
+    "id": "mxqji6c3vg5rgf",
     "st": "4",
     "max": null,
     "bo": null
@@ -263,19 +295,19 @@
  "shell": {
   "courses": [
    {
-    "id": "c0008",
+    "id": "c0019",
     "h": 3200,
     "tNom": 8,
     "tMin": null
    },
    {
-    "id": "c0009",
+    "id": "c0020",
     "h": 3200,
     "tNom": 6,
     "tMin": null
    },
    {
-    "id": "c0010",
+    "id": "c0021",
     "h": 3200,
     "tNom": 6,
     "tMin": null
@@ -286,13 +318,13 @@
   "rd": {},
   "zones": [
    {
-    "id": "mxqfxzcgv6bocr",
+    "id": "mxqji6c3zvrnkl",
     "start": 25,
     "end": 600,
     "step": 25
    },
    {
-    "id": "mxqfxzcgwgg9sn",
+    "id": "mxqji6c353fvjl",
     "start": 900,
     "end": null,
     "step": 300
@@ -394,13 +426,13 @@
    "st": {},
    "zones": [
     {
-     "id": "mxqfxzcg2hc5f5",
+     "id": "mxqji6c3lqe7as",
      "start": 150,
      "end": 600,
      "step": 150
     },
     {
-     "id": "mxqfxzcgabmp66",
+     "id": "mxqji6c32js7wb",
      "start": 900,
      "end": 3000,
      "step": 300

@@ -35,6 +35,14 @@ mkdirSync(new URL('../tmin/', import.meta.url), { recursive: true });
     { id: id('l'), comp: 'Patch P-1', loc: 'course 1 at 90°', tNom: 0.3125 * IN, prev: 0.3 * IN, act: 0.3 * IN, tMin: 0.2 * IN, yrs: 5, note: '' }
   ];
   j.tmin.notes = 'Nozzle neck t-min from the owner\'s piping specification.';
+  // floor (v3.48): bottom 0.25 in with an annular ring 0.3125 in; pits on both sides and in the critical zone
+  Object.assign(j.tank, { tBottom: 0.25 * IN, tAnnular: 0.3125 * IN });
+  Object.assign(j.calc, { Or: 10, mrtBottom: 0.1 * IN, mrtAnnular: 0.17 * IN, mflThresholdPct: 20 });
+  j.tmin.floor = { on: true, annular: true, mfl: true, locs: [
+    ['F1', 'bottom', 'ps', 0.17], ['F2', 'bottom', 'ss', 0.12], ['F3', 'bottom', 'ss', 0.16], ['F4', 'bottom', 'ps', 0.21],
+    ['F5', 'annular', 'ss', 0.24], ['F6', 'critical', 'ps', 0.26], ['F7', 'bottom', 'gen', 0.2]].map(([label, area, side, t]) => ({ id: id('f'), label, area, side, rem: t * IN })),
+  sc: [{ id: id('s'), name: 'As found', rule: 'none', below: null, lining: false, cp: false }, { id: id('s'), name: 'Repair for Or', rule: 'target', below: null, lining: false, cp: false },
+    { id: id('s'), name: 'Repair and line', rule: 'target', below: null, lining: true, cp: false }, { id: id('s'), name: 'All below 0.18 in, CP', rule: 'below', below: 0.18 * IN, lining: false, cp: true }] };
   writeFileSync(new URL('../tmin/tmin-imperial.json', import.meta.url), JSON.stringify(migrate(j), null, 1));
 }
 

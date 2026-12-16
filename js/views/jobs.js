@@ -95,7 +95,7 @@ export async function openJob(id, view = 'map') {
   S.sel = S.selPlate = S.selFeature = null; S.mode = 'select'; S.vb = null;
   recompute();
   await db.setMeta('lastJob', id);
-  go(S.job.tank.diameter ? view : 'setup');
+  go(S.job.tank.diameter || S.job.quick === 'tmin' ? view : 'setup'); // the t-min tool needs no diameter
   if (notes.length) { scheduleSave(); showMigrationNotes(notes); }
 }
 

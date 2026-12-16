@@ -5,7 +5,7 @@ import { onAction } from '../app/actions.js';
 import { commit } from '../app/persist.js';
 import { renderAll } from '../app/nav.js';
 import { auditSource } from '../app/auditlog.js';
-import { QUICK, QUICK_OF, convertToFull, makeQuickJob, quickMissing, quickLabel } from '../quick.js';
+import { QUICK, QUICK_OF, QUICK_VIEW, convertToFull, makeQuickJob, quickMissing, quickLabel } from '../quick.js';
 import { TITLES } from '../small.js';
 import { $, askConfirm, toast } from '../ui.js';
 import { esc as h } from '../util.js';
@@ -63,7 +63,7 @@ function startDlg(k) {
     lastUnits = f.units;
     const j = makeQuickJob(k, f);
     dlg.close();
-    await createJob(j, { small: 'small', tmin: 'tmin', tilt: 'tilt', floor: 'map' }[k] || 'setup');
+    await createJob(j, QUICK_VIEW[k] || 'setup');
     toast(`Quick job started: ${j.info.tankId} — ${q.label}`);
   };
   form.onsubmit = (e) => { e.preventDefault(); go(); };

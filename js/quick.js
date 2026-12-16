@@ -17,6 +17,8 @@ export const QUICK = [
     icon: 'M4 20h16M7 20V9M12 20V4M17 20v-7' }
 ];
 export const QUICK_OF = new Map(QUICK.map((q) => [q.k, q]));
+/** The page each quick job opens on. */
+export const QUICK_VIEW = { floor: 'map', tilt: 'tilt', small: 'small', tmin: 'tmin' };
 export const QUICK_KEYS = QUICK.map((q) => q.k);
 
 /** The quick start tool a job was started from, or '' for a full job. */

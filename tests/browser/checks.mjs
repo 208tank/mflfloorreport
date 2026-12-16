@@ -906,17 +906,17 @@ export default {
     await page.evaluate(async () => { const { db } = await import('./js/db.js'); for (let i = 0; i < 150 && !(await db.getMeta('baseline:v4')); i++) await new Promise((r) => setTimeout(r, 100)); });
     await page.evaluate(() => window.tfi.go('jobs'));
     await page.click('[data-act="job-open"][data-id="demo-a"]');
-    await page.waitForFunction(() => window.tfi.job()?.id === 'demo-a' && window.tfi.job().schema === 10);
+    await page.waitForFunction(() => window.tfi.job()?.id === 'demo-a' && window.tfi.job().schema === 11);
     await page.waitForTimeout(800); // let the migrated job save
     const r = await page.evaluate(async () => {
       const { db } = await import('./js/db.js');
       const revs = await db.jobRevisions('demo-a'), log = await db.migrationLog(), stored = await db.getJob('demo-a');
       return { revs: revs.map((x) => [x.n, x.reason, x.note, x.schema, x.job]), jobLog: log.filter((m) => m.kind === 'job' && m.jobId === 'demo-a').map((m) => [m.from, m.to]), storedSchema: stored.schema };
     });
-    assert.deepEqual(r.revs.map((x) => x.slice(0, 4)), [[1, 'migration', 'Baseline at upgrade to the data integrity version', 1], [2, 'migration', 'Before migration from schema 1 to 10', 1]]);
+    assert.deepEqual(r.revs.map((x) => x.slice(0, 4)), [[1, 'migration', 'Baseline at upgrade to the data integrity version', 1], [2, 'migration', 'Before migration from schema 1 to 11', 1]]);
     assert.deepEqual(r.revs[1][4], before.jobs.find((j) => j.id === 'demo-a'), 'the revision holds the job exactly as stored before the migration');
-    assert.deepEqual(r.jobLog, [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10]]);
-    assert.equal(r.storedSchema, 10);
+    assert.deepEqual(r.jobLog, [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 11]]);
+    assert.equal(r.storedSchema, 11);
     // opening it again adds no revision and no log entry
     const openVia = (id) => page.evaluate((i) => { window.tfi.go('jobs'); document.querySelector(`[data-act="job-open"][data-id="${i}"]`).click(); }, id);
     await openVia('demo-b');
@@ -1808,7 +1808,7 @@ export default {
     await page.waitForFunction(() => window.tfi.job()?.info?.tankId === 'QT-7' && window.__app.view === 'small');
     const j = await page.evaluate(() => window.tfi.job());
     assert.equal(j.quick, 'small'); assert.equal(j.template, 'small'); assert.equal(j.small.title, 'ins'); assert.equal(j.units, 'imperial');
-    assert.equal(j.tank.diameter, 3657.6); assert.equal(j.tank.height, 4876.8); assert.equal(j.status.stage, 'inspection'); assert.equal(j.schema, 10);
+    assert.equal(j.tank.diameter, 3657.6); assert.equal(j.tank.height, 4876.8); assert.equal(j.status.stage, 'inspection'); assert.equal(j.schema, 11);
     assert.equal(j.personnel[0]?.name, 'Q. Inspector');
     assert.match(await page.$eval('#jobTitle', (e) => e.textContent), /Quick · Small tank inspection/);
     // Dashboard: chip on the card; the Full / Quick filter
@@ -1898,6 +1898,37 @@ export default {
     assert.match(await page.$eval('.rsec-note', (e) => e.textContent), /calculation sheet/);
     const pdf = await page.pdf({ format: 'Letter' });
     assert.ok(pdf.length > 10000);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  },
+
+  async 't-min floor: add the floor, type locations, the scenarios compare repairs and lining; the sheet prints them'({ browser, url, appPage }) {
+    const page = await appPage(browser, url, { demo: false });
+    const type = async (sel, v) => { await page.fill(sel, v); await page.press(sel, 'Tab'); await page.waitForTimeout(120); };
+    await page.evaluate(() => window.tfi.go('dash'));
+    await page.click('.qtile[data-k="tmin"]');
+    await page.waitForSelector('.qs-dlg');
+    await page.fill('.qs-dlg [name="tankId"]', 'TF-1');
+    await page.click('.qs-dlg [data-qs="go"]');
+    await page.waitForFunction(() => window.__app.view === 'tmin');
+    await type('[data-bind="tmin.yrs"]', '20');
+    await page.click('[data-act="tm-floor-on"]');
+    await page.waitForSelector('[data-tfl="rem"]');
+    await type('[data-bind="tank.tBottom"]', '0.25');
+    let ids = await page.evaluate(() => window.tfi.job().tmin.floor.locs.map((l) => l.id));
+    await type(`[data-tfl="label"][data-lid="${ids[0]}"]`, 'S1'); await type(`[data-tfl="rem"][data-lid="${ids[0]}"]`, '0.13');
+    await page.click('[data-act="tm-loc-add"]'); await page.waitForTimeout(150);
+    ids = await page.evaluate(() => window.tfi.job().tmin.floor.locs.map((l) => l.id));
+    await type(`[data-tfl="label"][data-lid="${ids[1]}"]`, 'P1'); await page.selectOption(`[data-tfl="side"][data-lid="${ids[1]}"]`, 'ps'); await page.waitForTimeout(150);
+    await type(`[data-tfl="rem"][data-lid="${ids[1]}"]`, '0.19');
+    const R = await page.evaluate(async () => { const { floorCalc } = await import('./js/tmin.js'); return floorCalc(window.tfi.job()).scenarios.map((r) => ({ n: r.repaired.length, life: r.life, ok: r.ok })); });
+    assert.deepEqual(R.map((r) => r.n), [0, 1, 1]); assert.equal(R[0].ok, false); assert.equal(R[1].ok, true);
+    assert.ok(Math.abs(R[2].life - 15) < 1e-6, 'repaired and lined: (0.19 − 0.10) / 0.006');
+    const rows = await page.$$eval('.tm-sc tbody tr', (x) => x.map((r) => r.textContent));
+    assert.match(rows[0], /Below limit at 10 yr/); assert.match(rows[2], /\b15\b/);
+    await page.evaluate(() => window.tfi.go('report')); await page.waitForTimeout(600);
+    const txt = await page.$eval('#reportRoot', (e) => e.textContent);
+    assert.match(txt, /Floor repair scenarios at the target interval/); assert.match(txt, /Repair round 1/);
     assert.deepEqual(page.errors, []);
     await page.context().close();
   },
@@ -2275,7 +2306,7 @@ export default {
     assert.deepEqual(page.errors, []);
     await page.context().close();
   },
-  async 'report R2: personnel, calibration, design sources, scope, assessments and document control are entered and printed'({ browser, url, appPage }) {
+  async 'report R2: personnel, calibration, design sources, scope and document control are entered and printed; no engineering assessment (v3.47)'({ browser, url, appPage }) {
     const page = await appPage(browser, url);
     const go = async (v) => { await page.evaluate((x) => window.tfi.go(x), v); await page.waitForTimeout(150); };
     // personnel: add a visual inspector with an expired certificate
@@ -2297,21 +2328,22 @@ export default {
     const ck = await page.evaluate((e) => window.tfi.job().equipment.find((x) => x.id === e).checks.at(-1).id, eid);
     await page.fill(`[data-ck="check"][data-id="${ck}"]`, 'Zero check on probe'); await page.press(`[data-ck="check"][data-id="${ck}"]`, 'Tab');
     await page.fill(`[data-ck="result"][data-id="${ck}"]`, 'Within 0.001 in'); await page.press(`[data-ck="result"][data-id="${ck}"]`, 'Tab');
-    // scope and limitations on the nozzle NDE page; engineering assessment on the shell analysis page
+    // scope and limitations on the nozzle NDE page; v3.47: no engineering assessment card on the analysis page
     await go('nde:nozzles');
     await page.fill('[data-bind="secs.nozzles.scope.notInspected"]', 'N7 behind insulation'); await page.press('[data-bind="secs.nozzles.scope.notInspected"]', 'Tab');
     await go('an:shell');
-    await page.fill('[data-bind="secs.shell.assess.text"]', 'Shell acceptable for continued service.'); await page.press('[data-bind="secs.shell.assess.text"]', 'Tab');
-    await page.fill('[data-bind="secs.shell.assess.by"]', 'E. Engineer'); await page.press('[data-bind="secs.shell.assess.by"]', 'Tab');
-    // report: no overall assessment entered; document control
+    assert.equal(await page.$('[data-bind="secs.shell.assess.text"]'), null);
+    await go('summary');
+    assert.equal(await page.$('[data-bind="summary.assessBy"]'), null);
+    assert.ok(await page.$('[data-bind="summary.condition"]'), 'the overall condition stays');
+    // report: document control
     await go('report');
     await page.waitForSelector('#reportRoot .report h2.rp-ch');
     await page.click('[data-act="rdoc-toggle"]');
     await page.fill('[data-bind="docctl.approvedBy"]', 'P. Approver'); await page.press('[data-bind="docctl.approvedBy"]', 'Tab');
     await page.waitForFunction(() => /P\. Approver/.test(document.querySelector('#reportRoot .rp-front')?.parentElement?.textContent || ''));
     const txt = await page.textContent('#reportRoot');
-    assert.match(txt, /No engineering assessment entered\./);
-    assert.match(txt, /Shell acceptable for continued service\./);
+    assert.doesNotMatch(txt, /Engineering assessment/);
     assert.match(txt, /Visual inspector\s*V\. Isual/);
     assert.match(txt, /2020-01-01 \(expired at the inspection date\)/);
     assert.match(txt, /Zero check on probe\s*Within 0\.001 in/);
@@ -2320,8 +2352,8 @@ export default {
     assert.match(txt, /Approved by · Signature and date|P\. Approver/);
     // saved in the job
     const j = await page.evaluate(() => window.tfi.job());
-    assert.equal(j.schema, 10); assert.equal(j.docctl.approvedBy, 'P. Approver'); assert.equal(j.tank.src.opTemp, 'assumed');
-    assert.equal(j.secs.shell.assess.by, 'E. Engineer'); assert.ok(!('inspector' in j.info));
+    assert.equal(j.schema, 11); assert.equal(j.docctl.approvedBy, 'P. Approver'); assert.equal(j.tank.src.opTemp, 'assumed');
+    assert.ok(!('inspector' in j.info));
     assert.deepEqual(page.errors, []);
     await page.context().close();
   },

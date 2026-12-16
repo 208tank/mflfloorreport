@@ -7,7 +7,7 @@ import { onAction, onChange } from '../app/actions.js';
 import { commit } from '../app/persist.js';
 import { field, readInput, rerenderKeep } from '../app/fields.js';
 import { uid } from '../model.js';
-import { STATUS, newLine, tminCalc } from '../tmin.js';
+import { FLOOR_AREAS, FLOOR_RULES, FLOOR_SIDES, STATUS, floorCalc, newLine, newLoc, newScenario, tminCalc } from '../tmin.js';
 import { rlText } from '../smallcalc.js';
 import { CODES, MATERIALS, editionsFor, jointLabel, jointOptions } from '../tables.js';
 import { defaultJoint } from '../design.js';
@@ -73,6 +73,7 @@ function viewTmin() {
     <tbody>${lrows || '<tr><td colspan="11" class="empty">None.</td></tr>'}</tbody></table></div>
     <div class="acts"><button class="btn sm" data-act="tm-line-add">+ Component</button></div></section>`;
 
+  const floor = floorCardHTML(job, U, t, yr);
   const g = R.gov, Iv = R.intervals, ivTxt = (x) => (x.years == null ? h(x.src) : `<b>${yr(x.years)} yr</b>${x.date ? ` — due ${h(x.date)}` : ''}<br><small class="muted">${h(x.src)}</small>`);
   const res = `<section class="card"><h2>Results</h2><div class="tm-res">
       <div><span>Shortest shell remaining life</span><b>${g && g.tMin != null ? `${rlText(g.rl, g.cr)} yr` : '—'}</b><small>${g ? `course ${g.course}${g.cr != null ? `, CR ${fmtRate(g.cr, job)}` : ', rate not known'}` : 'no minimum readings yet'}</small></div>
@@ -85,7 +86,54 @@ function viewTmin() {
     <p class="muted small">t-min = 2.6 (H − 1) D G / (S E), not less than 0.100 in (SI: 4.9 D (H − 0.3) G / (S E), not less than 2.5 mm), API 653 §4.3.3.1 a. The minimum reading's place in the course is not known, so it is compared with the t-min at the bottom of the course. CR = (T-previous − T-actual) / years; RL = (T-actual − t-min) / CR, shown as 30 + when there is no loss or it is over 30 years. Print the calculation sheet from the Report.</p></section>`;
 
   return `<div class="page wide tm-page"><div class="page-head"><div><h1>t-min and remaining life</h1><p class="muted">Shell t-min to API 653 §4.3.3, corrosion rate and remaining life from your readings, and any other component with a known t-min. Results update as you type.</p></div>
-    <div class="acts"><button class="btn primary" data-go="report">Calculation sheet →</button></div></div>${basis}${shell}${other}${res}</div>`;
+    <div class="acts"><button class="btn primary" data-go="report">Calculation sheet →</button></div></div>${basis}${shell}${other}${floor}${res}</div>`;
+}
+
+/** Floor — API 653 §4.4.5 from typed locations, with repair scenarios side by side (v3.48). */
+function floorCardHTML(job, U, t, yr) {
+  const F = job.tmin.floor;
+  if (!F.on) return `<section class="card"><div class="sp-head"><h2>Floor — API 653 §4.4.5</h2><button class="btn sm" data-act="tm-floor-on">+ Add the floor</button></div>
+    <p class="muted small">Minimum remaining thickness, remaining life and the next internal inspection for the tank bottom, from the pits and readings you type, with repair scenarios side by side.</p></section>`;
+  const FC = floorCalc(job), A = FC.areas, met = job.units === 'metric';
+  const tin = (attr, v, ph = '', kind = 't') => `<input ${attr} data-kind="${kind}" inputmode="decimal" value="${h(kind === 'num' ? v ?? '' : inVal(v, kind, job))}" placeholder="${h(ph)}">`;
+  const sel = (attr, val, opts) => `<select ${attr} data-kind="text">${opts.map(([k, l]) => `<option value="${k}" ${val === k ? 'selected' : ''}>${h(l)}</option>`).join('')}</select>`;
+  const chk = (attr, on, label) => `<label class="chk sm"><input type="checkbox" ${attr} data-kind="bool" ${on ? 'checked' : ''}><span>${label}</span></label>`;
+  const set = `<div class="fgrid g4">
+      ${field('Bottom nominal t', 'tank.tBottom', 't')}
+      ${field('Target interval Oᵣ', 'calc.Or', 'num', { unit: 'yr', hint: 'Years to the next internal inspection to check against.' })}
+      ${field('Bottom limit', 'calc.mrtBottom', 't', { hint: met ? '2.5 mm; 1.27 mm with leak detection and containment (Table 4.4)' : '0.10 in; 0.05 in with leak detection and containment (Table 4.4)' })}
+      ${field('MFL threshold', 'calc.mflThresholdPct', 'num', { unit: '% of nom.', hint: 'Soil-side rate floor for an MFL-scanned floor (§4.4.5.1 Note 1).' })}
+      ${chk('data-bind="tmin.floor.mfl"', F.mfl, 'Floor MFL-scanned')}
+      ${chk('data-bind="tmin.floor.annular"', F.annular, 'Annular ring')}
+      ${chk('data-bind="tank.rpb"', job.tank.rpb, 'Release prevention barrier (30-year cap)')}
+      <div></div>
+      ${F.annular ? `${field('Annular nominal t', 'tank.tAnnular', 't', { ph: 'same as bottom' })}${field('Annular limit', 'calc.mrtAnnular', 't', { ph: A.annular ? inVal(A.annular.limit, 't', job) : '', hint: A.annular ? h(A.annular.src) : '' })}` : ''}
+      ${field('Critical zone limit', 'calc.czLimit', 't', { ph: inVal(A.critical.limit, 't', job), hint: h(A.critical.src) })}
+    </div>${FC.warnings.length ? `<ul class="callout warn tm-warn">${FC.warnings.map((w) => `<li>${h(w)}</li>`).join('')}</ul>` : ''}`;
+  const areaOpts = FLOOR_AREAS.filter(([k]) => k !== 'annular' || F.annular);
+  const locRows = F.locs.map((L, i) => { const l = FC.locs[i]; return `<tr><td><input data-tfl="label" data-lid="${L.id}" data-kind="text" value="${h(L.label)}" placeholder="e.g. 003, plate C4"></td>
+      <td>${sel(`data-tfl="area" data-lid="${L.id}"`, L.area, areaOpts)}</td><td>${sel(`data-tfl="side" data-lid="${L.id}"`, L.side, FLOOR_SIDES)}</td>
+      <td>${tin(`data-tfl="rem" data-lid="${L.id}"`, L.rem)}</td><td class="n">${l.loss == null ? '—' : t(l.loss)}</td>
+      <td><button aria-label="Delete location" class="btn sm icon ghost danger" data-act="tm-loc-del" data-lid="${L.id}">✕</button></td></tr>`; }).join('');
+  const locs = `<h3 class="tm-h3">Locations</h3><p class="muted small">Each pit or thin area: its area, the side of the loss (from the UT / VT prove-up) and the remaining thickness. Readings with the side not known count in RT but set no rate.</p>
+    <div class="tblwrap"><table class="grid tm-tbl"><thead><tr><th>Location</th><th>Area</th><th>Side</th><th>Remaining t (${U.small})</th><th class="n">Loss (${U.small})</th><th></th></tr></thead><tbody>${locRows || '<tr><td colspan="6" class="empty">No locations yet: the floor is evaluated at its nominal thickness.</td></tr>'}</tbody></table></div>
+    <div class="acts"><button class="btn sm" data-act="tm-loc-add">+ Location</button></div>`;
+  const rate = (v) => fmtRate(v, job, false);
+  const scRows = F.sc.map((S2, i) => { const r = FC.scenarios[i], gov = r.areas.find((a) => a.k === r.lifeArea);
+    return `<tr class="${r.noBasis ? '' : r.ok ? '' : 'is-bad'}"><td><input data-tfs="name" data-lid="${S2.id}" data-kind="text" value="${h(S2.name)}" placeholder="Scenario ${i + 1}"></td>
+      <td>${sel(`data-tfs="rule" data-lid="${S2.id}"`, S2.rule, FLOOR_RULES)}${S2.rule === 'below' ? tin(`data-tfs="below" data-lid="${S2.id}"`, S2.below, `below (${U.small})`) : ''}</td>
+      <td class="tm-chk">${chk(`data-tfs="lining" data-lid="${S2.id}"`, S2.lining, 'Lining')}${chk(`data-tfs="cp" data-lid="${S2.id}"`, S2.cp, 'CP / cause removed')}</td>
+      <td class="n" title="${h(r.repaired.map((l) => l.label || '?').join(', '))}">${r.repaired.length}${r.repaired.length ? `<br><small class="muted">${h(r.repaired.slice(0, 4).map((l) => l.label || '?').join(', '))}${r.repaired.length > 4 ? ' …' : ''}</small>` : ''}</td>
+      <td class="n">${rate(r.StPr)}</td><td class="n">${rate(r.UPr)}</td>
+      <td class="n">${gov ? `${t(gov.MRT)}<br><small class="muted">${h(gov.label)}, limit ${t(gov.limit)}</small>` : '—'}</td>
+      <td class="n"><b>${r.noBasis ? '—' : r.life === Infinity ? 'no loss' : yr(r.life)}</b></td>
+      <td class="n">${r.interval == null ? '—' : `<b>${yr(r.interval)} yr</b><br><small class="muted">${h(r.due)}</small>`}</td>
+      <td>${r.noBasis ? '<span class="st st-pending">Not evaluated</span>' : r.ok ? `<span class="st st-OK">OK at ${r.Or} yr</span>` : `<span class="st st-below-MRT">Below limit at ${r.Or} yr</span>`}</td>
+      <td><button aria-label="Delete scenario" class="btn sm icon ghost danger" data-act="tm-sc-del" data-lid="${S2.id}">✕</button></td></tr>`; }).join('');
+  const scen = `<h3 class="tm-h3">Repair scenarios</h3><p class="muted small">Each scenario applies its repairs (welded patches take a location out of RT; soil-side corrosion under a patch keeps its rate), then a lining (StPᵣ = 0, expected life at least Oᵣ) and CP or removing the cause (UPᵣ = 0) if ticked. Remaining life is the largest Oᵣ the floor allows; the next internal inspection is the lesser of that and ${job.tank.rpb ? 30 : 20} years (§6.4.2.2.1).</p>
+    <div class="tblwrap"><table class="grid tm-tbl tm-sc"><thead><tr><th>Scenario</th><th>Repairs</th><th>Then</th><th class="n">Repairs</th><th class="n">StPᵣ (${U.rateUnit})</th><th class="n">UPᵣ (${U.rateUnit})</th><th class="n">MRT at Oᵣ (${U.small})</th><th class="n">Life (yr)</th><th class="n">Next internal</th><th>At Oᵣ</th><th></th></tr></thead><tbody>${scRows || '<tr><td colspan="11" class="empty">No scenarios.</td></tr>'}</tbody></table></div>
+    <div class="acts"><button class="btn sm" data-act="tm-sc-add">+ Scenario</button></div>`;
+  return `<section class="card"><div class="sp-head"><h2>Floor — API 653 §4.4.5</h2><button class="btn sm ghost" data-act="tm-floor-off" title="Leave the floor out (its data is kept)">Remove the floor</button></div>${set}${locs}${scen}</section>`;
 }
 
 export function refreshTmin() { setTimeout(() => { const m = $('#main'); if (m && S.view === 'tmin') rerenderKeep(m, viewTmin()); }, 0); }
@@ -112,6 +160,12 @@ onAction({
     S.job.shell.courses = S.job.shell.courses.filter((x) => x.id !== c.id); delete S.job.tmin.shell[c.id];
     commit(); refreshTmin();
   },
+  'tm-floor-on': async () => { S.job.tmin.floor.on = true; if (!S.job.tmin.floor.locs.length) S.job.tmin.floor.locs.push(newLoc()); commit(); refreshTmin(); },
+  'tm-floor-off': async () => { S.job.tmin.floor.on = false; commit(); refreshTmin(); },
+  'tm-loc-add': async () => { const L = S.job.tmin.floor.locs, last = L[L.length - 1]; L.push(newLoc(last ? { area: last.area, side: last.side } : {})); commit(); refreshTmin(); },
+  'tm-loc-del': async (el) => { const F = S.job.tmin.floor; F.locs = F.locs.filter((x) => x.id !== el.dataset.lid); commit(); refreshTmin(); },
+  'tm-sc-add': async () => { const F = S.job.tmin.floor; F.sc.push(newScenario({ name: `Scenario ${F.sc.length + 1}`, rule: 'below' })); commit(); refreshTmin(); },
+  'tm-sc-del': async (el) => { const F = S.job.tmin.floor; F.sc = F.sc.filter((x) => x.id !== el.dataset.lid); commit(); refreshTmin(); },
   'tm-line-add': async () => { S.job.tmin.lines.push(newLine()); commit(); refreshTmin(); },
   'tm-line-del': async (el) => {
     if (!(await askConfirm('Delete this component line?', { ok: 'Delete', danger: true }))) return;
@@ -120,6 +174,13 @@ onAction({
 });
 
 onChange([
+  { order: 164, when: (el) => el.matches('[data-tfl], [data-tfs]'), run: async (el) => {
+    const v = readInput(el), F = S.job.tmin.floor;
+    if (typeof v === 'number' && v < 0) { toast('Values can’t be negative.'); refreshTmin(); return; }
+    const list = el.dataset.tfl ? F.locs : F.sc, it = list.find((x) => x.id === el.dataset.lid); if (!it) return;
+    it[el.dataset.tfl || el.dataset.tfs] = v;
+    commit(); refreshTmin();
+  } },
   { order: 165, when: (el) => el.matches('[data-tmc], [data-tms], [data-tml]'), run: async (el) => {
     const v = readInput(el), kind = el.dataset.kind;
     if (typeof v === 'number' && v < 0) { toast('Values can’t be negative.'); refreshTmin(); return; }
