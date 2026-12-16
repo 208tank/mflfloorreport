@@ -7,15 +7,93 @@ drawing, the API 653 bottom minimum remaining thickness (MRT) calculation, and a
 Plain HTML, CSS and JavaScript modules. No build step, no server, no external libraries — it runs
 from GitHub Pages and keeps working with no connection once opened.
 
+## Quick start: Floor map DWG (v3.46.0)
+
+The first quick start button is ready. **Floor map DWG** asks for the tank ID and diameter, and optionally the plate
+width and length (blank: 8 × 30 ft / 2.4 × 9 m), the bottom nominal thickness and an annular ring (width and thickness).
+The job (`quick: 'floor'`, scope Floor only) opens on the **Floor map**: indications, prove-ups, plates and floor UT are
+entered as in any job.
+
+**Report** (`js/report/floordwg.js`): a page header instead of a cover, **1 Floor plan** (job and tank, MFL coverage and
+indications in numbers, the floor drawing sheet with the indication list in its side panel), **2 MFL indications** (the
+full table and the floor UT survey) and **Notes and sign-off**. It is **not an API 653 evaluation** unless
+**Include the API 653 floor evaluation** is ticked (`job.calc.dwgMrt`; on the Report screen and the Tank setup quick card):
+then **3 API 653 floor evaluation** adds results by area (RT, MRT at Oᵣ, limit, largest Oᵣ), the patch plates and the
+§4.4.5 calculation (Appendix A layout). Without the tick no repairs are listed and no repair patches are drawn
+(existing patches, a floor feature, still are). The Report screen keeps the drawing page and layer options only.
+
+Checks: `tests/floordwg.test.mjs` (the quick job's layout from the form; the sheet with and without the evaluation
+prints the calculation's remaining thickness, MRT by area and patches); browser check "floor DWG".
+
+## Quick start: Tilt and settlement (v3.45.0)
+
+The second quick start button is ready. **Tilt / settlement** asks for the tank ID and diameter (shell height
+optional) and opens the **Tilt and settlement** page (`quick: 'tilt'`, scope Settlement only, so the Annex B survey page
+is in the menu):
+
+- **Tank and method**: diameter, shell height (`settle.H`), 0° reference, drain angle (kept as a *Water draw / drain*
+  nozzle), and the method: **four-station planar** (default), **API 653 Annex B** (the full survey on the Settlement
+  page, summarised here) or **API 12R1** (limits entered).
+- **Tilt stations** (planar / 12R1): shell-base elevations and out-of-plumb readings over a level at N / E / S / W; the
+  out-of-plumb limit (blank: API 653 §10.5.2.1), twist trigger and source; results — height difference, low side, twist,
+  loss of freeboard, out of plumb from the elevations and from the level, the one used, and whether the low side is
+  toward the drain.
+- **Edge settlement** stations (largest settlement, breakover) against an entered limit or Annex B Bew; **notes**.
+
+The data are the small-tank checklist's own (`job.small.tilt`, `level`, `basis.settle`, `lim`, `edge`) and `job.settle`;
+the rules are the S2 small-tank rules (`tiltEval`, `edgeEvalSmall`, now exported from `js/smallcalc.js`; hand-checked in
+S2) and Annex B `settleCalc` (hand-checked in R5). No new job data.
+
+**Report** (`js/report/tilt.js`): a page header, **1 Results** (job and tank, the method, stations and results against
+the limit; for Annex B the results table and the plan and cosine-fit figure; edge settlement; notes and sign-off) and
+**2 Calculation** (inputs, assumptions, references, working, result; for Annex B the same calculation as the full
+report's settlement appendix with the per-station U and S table).
+
+Checks: `tests/tilt.test.mjs` (planar worked values, the sheet against `tiltEval`, Annex B against `settleCalc` using the
+demo tank's survey); browser check "tilt".
+
+## Quick start: t-min and remaining life (v3.44.0, schema 10)
+
+The fourth quick start button is ready. **t-min and remaining life** asks for the tank ID (the rest is optional) and
+opens its own page, **t-min and remaining life** (in the menu for these jobs only; the menu shows the Shell section
+alone):
+
+- **Design basis**: diameter, product SG, maximum fill height (blank = shell height), inspection date, year built or
+  years in service, construction code and edition, shell material and joint (all courses).
+- **Shell courses** (course 1 at the bottom): height, nominal t, the calculated t-min (API 653 §4.3.3.1 a, imperial or
+  SI form; an entered t-min overrides it), the **minimum reading** (typed, else the lowest reading on the Shell UT grid),
+  the previous thickness (blank = nominal) and years (blank = years in service), then CR, RL, the maximum product fill
+  and hydrostatic test heights from the minimum reading (§4.3.3.1, §4.3.3.2) and a status: OK, below t-min (evaluate per
+  §4.3.2) or below 60 % of t-min (§4.3.2.1). The reading's place in the course is not known, so it is compared with the
+  t-min at the bottom of the course.
+- **Other components**: any part with a t-min the user enters (roof plate, nozzle neck, patch …): CR, RL and status.
+- **Results**: the shortest shell remaining life, the API 653 UT thickness (§6.3.3.2) and external (§6.3.2.1) intervals
+  with due dates (the rule the small tank report uses, now `shellIntervals653` in `js/smallcalc.js`), and the lowest
+  fill and hydrotest heights; notes printed with the calculation.
+
+CR = (T-previous − T-actual) / years (≥ 0); RL = (T-actual − t-min) / CR, 0 at or below t-min, shown as **30 +** with no
+loss or over 30 years. Missing inputs are listed, not assumed: a previous reading without its years gives no rate.
+
+**Report**: a t-min quick job prints a **calculation sheet** (`js/report/tmin.js`) in the report frame: a page header
+instead of a cover, **1 Results** (job and tank, shell courses, other components, intervals, notes, prepared / checked
+sign-off) and **2 Calculation** (inputs, assumptions, references, working, result).
+
+**Checks**: `tests/tmin.test.mjs` (worked values, missing data, the report against the calculation);
+`tests/handcheck/tmin_handcheck.py` recalculates both fixtures (`tests/tmin/`, built by
+`tests/tools/make-tmin-fixture.mjs`) from their raw inputs: **79 of 79 values agree** (`tmin-handcheck.md`); the
+browser check "t-min" types a job in and prints it. Data: `job.tmin` = `{ yrs, shell: { [course id]: { act, prev, yrs } },
+lines: [{ id, comp, loc, tNom, prev, act, tMin, yrs, note }], notes }`; course heights, nominal t and t-min stay in
+`job.shell.courses`, so converting to a full job keeps them. Golden files differ only in the schema number.
+
 ## Quick start — small tanks and one-off jobs (v3.43.0, schema 9)
 
 The **Dashboard** opens with four **Quick start** buttons above the board, for jobs that don't need the registry or the
 whole tank set-up:
 
-1. **Floor map DWG** — plate layout, indications and prove-ups as a drawing sheet *(a later release)*.
-2. **Tilt / settlement** — planar tilt, out of plumb and the low side *(a later release)*.
+1. **Floor map DWG** — plate layout, indications and prove-ups as a drawing sheet (ready since v3.46.0, see above).
+2. **Tilt / settlement** — planar tilt, out of plumb and the low side (ready since v3.45.0, see above).
 3. **Small tank inspection** — ready now.
-4. **t-min and remaining life** — *(a later release)*.
+4. **t-min and remaining life** — ready since v3.44.0 (see above).
 
 A button opens a short form: units, tank ID and the diameter (required for a small tank), then shell height, client,
 site / LSD, inspection date, API 653 inspector and, for a small tank, the report title (all optional). **Start** makes
@@ -1513,6 +1591,9 @@ every limit is editable.
 | `js/views/r2fields.js` | Entry cards for the schema 5 fields and their list handlers |
 | `js/small.js` | Small tank report template: checklist items, defaults, suggestion (schema 6) |
 | `js/quick.js`, `js/views/quick.js` | Quick start jobs (schema 9): the four tools, the job each makes, the Dashboard tiles and start form, Convert to full job |
+| `js/tmin.js`, `js/views/tmin.js`, `js/report/tmin.js` | t-min and remaining life (schema 10): calculations, the page, the calculation sheet |
+| `js/views/tilt.js`, `js/report/tilt.js` | Tilt and settlement quick start: the page and the evaluation sheet |
+| `js/report/floordwg.js` | Floor map DWG quick start: the drawing sheet report |
 | `js/views/small.js` | Small tank checklist screen and the Report card on Tank setup |
 | `js/report/small.js` | The small tank report: chapters in the template order (S3) |
 | `js/floorut.js` | Floor UT survey (schema 7): areas, critical zone and lower shell scans, five readings per plate; the readings as locations for the API 653 evaluation |

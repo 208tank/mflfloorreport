@@ -25,7 +25,16 @@ function storedLayout() {
 async function saveOpts() { await db.setMeta('report:opts', S.reportOpts).catch(() => {}); }
 
 function sectionsPanel() {
+  if (S.job?.quick === 'tilt') return '<p class="muted small rsec-note">The tilt and settlement evaluation sheet: results, then the calculation (inputs, assumptions, references, working and result). It has no optional sections.</p>';
+  if (S.job?.quick === 'tmin') return '<p class="muted small rsec-note">The t-min and remaining life calculation sheet: results, then the calculation (inputs, assumptions, references, working and result). It has no optional sections.</p>';
   const L = layoutOf(S.reportOpts);
+  if (S.job?.quick === 'floor') { // v3.46: the floor drawing sheet — the evaluation tick, drawing pages and layers only
+    return `<div class="rsec-quick"><label class="chk"><input type="checkbox" data-bind="calc.dwgMrt" data-kind="bool" ${S.job.calc?.dwgMrt ? 'checked' : ''}><span><b>Include the API 653 floor evaluation</b> (MRT by area, repairs and the §4.4.5 calculation). Set its inputs on Floor → Analysis first.</span></label></div>
+    <details class="rsec" ${S.reportSecOpen ? 'open' : ''}><summary data-act="rsec-toggle">Drawing and layers</summary><div class="rsec-cols">
+    <div><h4>Drawing</h4><label class="fld"><span class="lbl">Drawing page</span><select data-act="rdraw"><option value="landscape" ${L.drawOrient === 'landscape' ? 'selected' : ''}>Landscape</option><option value="portrait" ${L.drawOrient === 'portrait' ? 'selected' : ''}>Portrait</option></select></label>
+      <label class="fld"><span class="lbl">Drawing on</span><select data-act="rpaper"><option value="report" ${L.drawPaper === 'report' ? 'selected' : ''}>Report paper (${S.company.pageSize === 'a4' ? 'A4' : 'Letter'})</option><option value="tabloid" ${L.drawPaper === 'tabloid' ? 'selected' : ''}>11 × 17 in (Tabloid / Ledger)</option></select></label></div>
+    <div><h4>Floor plan layers</h4>${REPORT_MAP_LAYERS.map(([k, l]) => `<label class="chk sm"><input type="checkbox" data-act="ropt" data-k="${k}" ${S.reportOpts[k] !== false ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div></details>`;
+  }
   const row = (it, list, i, n, mark = '') => `<li>${list ? `<span class="rsec-no">${mark}</span>` : ''}<label class="chk sm"><input type="checkbox" data-act="rsec" data-id="${it.id}" ${it.on ? 'checked' : ''}><span>${h(it.title)}</span></label>${list ? `<span class="rsec-mv"><button type="button" class="btn sm ghost" data-act="rsec-up" data-list="${list}" data-id="${it.id}" ${i === 0 ? 'disabled' : ''} aria-label="Move ${h(it.title)} up">↑</button><button type="button" class="btn sm ghost" data-act="rsec-down" data-list="${list}" data-id="${it.id}" ${i === n - 1 ? 'disabled' : ''} aria-label="Move ${h(it.title)} down">↓</button></span>` : ''}</li>`;
   return `<details class="rsec" ${S.reportSecOpen ? 'open' : ''}><summary data-act="rsec-toggle">Report sections and layout</summary><div class="rsec-cols">
     <div><h4>Front matter</h4><ul>${L.front.map((x) => row(x, '', 0, 0)).join('')}</ul>

@@ -82,8 +82,9 @@ function roofRow(job, years) {
 
 const iv = (years, src, insp) => ({ years: years === null ? null : Math.max(0, years), src, date: years === null ? '' : addYears(insp, Math.max(0, years)) });
 
-function intervals653(job, shellGov, floor) {
-  const insp = job.info?.inspDate || '', rpb = !!job.tank?.rpb, cap = rpb ? 30 : 20;
+/** API 653 shell intervals from the governing shell course ({ course, cr, rca } or null): UT thickness §6.3.3.2 and
+ *  external §6.3.2.1, each { years, src, date } from the inspection date. Also used by the t-min tool (tmin.js). */
+export function shellIntervals653(shellGov, insp) {
   let ut, ext;
   if (!shellGov) { ut = iv(null, 'No shell UT readings'); ext = iv(5, 'API 653 §6.3.2.1: 5 years (no shell UT readings for RCA / 4N)', insp); }
   else if (shellGov.cr === null) { ut = iv(5, 'API 653 §6.3.3.2: corrosion rate not known — 5 years', insp); ext = iv(5, 'API 653 §6.3.2.1: 5 years (corrosion rate not known)', insp); }
@@ -93,6 +94,12 @@ function intervals653(job, shellGov, floor) {
     ut = iv(u, `API 653 §6.3.3.2: lesser of 15 years and RCA / 2N (${c})`, insp);
     ext = iv(e, `API 653 §6.3.2.1: lesser of 5 years and RCA / 4N (${c})`, insp);
   }
+  return { ut, ext };
+}
+
+function intervals653(job, shellGov, floor) {
+  const insp = job.info?.inspDate || '', rpb = !!job.tank?.rpb, cap = rpb ? 30 : 20;
+  const { ut, ext } = shellIntervals653(shellGov, insp);
   const intOf = (rl, label) => (rl === null ? iv(null, floor.notEvaluated ? 'Floor not evaluated (no corrosion rate basis)' : 'No floor evaluation') : iv(Math.min(cap, rl), `API 653 §6.4.2: floor Oᵣ (§4.4.5) ${label}, not over ${cap} years (§6.4.2.2.1${rpb ? ', with a release prevention barrier' : ''})`, insp));
   return {
     ut: { done: ut, not: ut }, ext: { done: ext, not: ext },
@@ -155,7 +162,9 @@ export function planarTilt(job, s = job.small) {
   return out;
 }
 
-function tiltEval(job, s) {
+/** Tilt by the chosen basis (small-tank planar, API 653 Annex B, or API 12R1 limits entered). Also used by the tilt
+ *  quick start (views/tilt.js, report/tilt.js). */
+export function tiltEval(job, s = job.small) {
   const basis = s.basis.settle, lim = s.lim || {}, P = planarTilt(job, s), H = P.H;
   const lim653 = H > 0 ? Math.min(H / 100, 5 * IN) : null;
   const res = { basis, planar: P, twistTrig: num(lim.twist), refs: lim.refs || '' };
@@ -175,7 +184,8 @@ function tiltEval(job, s) {
   return res;
 }
 
-function edgeEvalSmall(job, s) {
+/** Edge settlement stations of job.small against the entered limit or Annex B Bew. */
+export function edgeEvalSmall(job, s = job.small) {
   const basis = s.basis.settle, lim = s.lim || {}, L = num(lim.edge), dist = num(lim.edgeDist);
   const rows = (s.edge || []).map((e) => {
     const B = num(e.max), R = num(e.bo);

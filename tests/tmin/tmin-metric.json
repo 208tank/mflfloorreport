@@ -1,0 +1,481 @@
+{
+ "id": "tmin-metric",
+ "app": "tank-floor-inspector",
+ "schema": 10,
+ "created": 1797000000000,
+ "updated": 1797000000000,
+ "units": "metric",
+ "info": {
+  "client": "Northern Water",
+  "owner": "",
+  "site": "Plant 2",
+  "location": "",
+  "tankId": "V-12",
+  "product": "",
+  "service": "",
+  "reportNo": "",
+  "workOrder": "",
+  "jobNo": "",
+  "poNo": "",
+  "inspDate": "2026-11-20",
+  "zeroRef": "N",
+  "notes": ""
+ },
+ "tank": {
+  "diameter": 12000,
+  "height": 9600,
+  "tBottom": 6,
+  "tAnnular": null,
+  "bottomType": "Lap welded",
+  "coating": "None",
+  "cp": false,
+  "rpb": false,
+  "yearBuilt": "",
+  "lastInternal": "",
+  "prevReport": "",
+  "code": "API 650",
+  "edition": "",
+  "supp": "",
+  "sg": 1,
+  "fillH": 9000,
+  "opTemp": null,
+  "src": {},
+  "maker": "",
+  "serialNo": "",
+  "capacity": "",
+  "matFloor": "",
+  "matShell": "",
+  "matRoof": ""
+ },
+ "personnel": [],
+ "repairs": {},
+ "docctl": {
+  "preparedBy": "",
+  "preparedDate": "",
+  "reviewedDate": "",
+  "approvedBy": "",
+  "approvedDate": "",
+  "dist": []
+ },
+ "tmin": {
+  "yrs": 22,
+  "shell": {
+   "c0008": {
+    "act": 7.1
+   },
+   "c0009": {
+    "act": 2.2
+   },
+   "c0010": {
+    "act": 6
+   }
+  },
+  "lines": [],
+  "notes": ""
+ },
+ "quick": "tmin",
+ "template": "",
+ "small": {
+  "title": "oos",
+  "items": {},
+  "proj": [
+   {
+    "id": "mxqfxzcgqwtjj8",
+    "loc": "N",
+    "t": null,
+    "len": null
+   },
+   {
+    "id": "mxqfxzcgcisg6o",
+    "loc": "E",
+    "t": null,
+    "len": null
+   },
+   {
+    "id": "mxqfxzcgobrt77",
+    "loc": "S",
+    "t": null,
+    "len": null
+   },
+   {
+    "id": "mxqfxzcg37t4gi",
+    "loc": "W",
+    "t": null,
+    "len": null
+   }
+  ],
+  "opp": [],
+  "tilt": [
+   {
+    "id": "mxqfxzcg381j5o",
+    "loc": "N",
+    "elev": null,
+    "lean": null
+   },
+   {
+    "id": "mxqfxzcgpfxv74",
+    "loc": "E",
+    "elev": null,
+    "lean": null
+   },
+   {
+    "id": "mxqfxzcgu0n4hy",
+    "loc": "S",
+    "elev": null,
+    "lean": null
+   },
+   {
+    "id": "mxqfxzcg2dyc4o",
+    "loc": "W",
+    "elev": null,
+    "lean": null
+   }
+  ],
+  "level": 1219.2,
+  "edge": [
+   {
+    "id": "mxqfxzcgf19f44",
+    "st": "1",
+    "max": null,
+    "bo": null
+   },
+   {
+    "id": "mxqfxzcgim9f50",
+    "st": "2",
+    "max": null,
+    "bo": null
+   },
+   {
+    "id": "mxqfxzcgfhv4ch",
+    "st": "3",
+    "max": null,
+    "bo": null
+   },
+   {
+    "id": "mxqfxzcgwpdded",
+    "st": "4",
+    "max": null,
+    "bo": null
+   }
+  ],
+  "basis": {
+   "settle": "small",
+   "intervals": "653"
+  },
+  "lim": {
+   "twist": null,
+   "plumb": null,
+   "edge": null,
+   "edgeDist": null,
+   "refs": "",
+   "edgeRefs": ""
+  },
+  "r12int": {
+   "ut": null,
+   "ext": null,
+   "int": null,
+   "refs": ""
+  },
+  "intOv": {
+   "utDone": "",
+   "utNot": "",
+   "extDone": "",
+   "extNot": "",
+   "intDone": "",
+   "intNot": ""
+  },
+  "yrs": {
+   "shell": null,
+   "roof": null
+  },
+  "followup": "",
+  "fit": "",
+  "fitNote": ""
+ },
+ "layout": {
+  "plateW": 2400,
+  "plateL": 9000,
+  "orient": "h",
+  "centerRow": true,
+  "stagger": 0.5,
+  "annular": false,
+  "annW": 600,
+  "annN": 24,
+  "annStart": 0,
+  "annPrefix": "AN",
+  "scheme": "letters",
+  "sep": "",
+  "seqPrefix": "P",
+  "revRows": false,
+  "revPlates": false,
+  "refCorner": "BL",
+  "minAreaPct": 0,
+  "mode": "grid",
+  "rows": [],
+  "stackOff": 0
+ },
+ "equip": {},
+ "equipment": [],
+ "calc": {
+  "years": 20,
+  "stprYears": null,
+  "Or": 10,
+  "mrtBottom": 2.5,
+  "mrtAnnular": null,
+  "annCA": null,
+  "czDist": 75,
+  "czLimit": null,
+  "czLimitReason": "",
+  "shellTmin": null,
+  "mflThresholdPct": 20,
+  "coated": false,
+  "coatConfirmed": false,
+  "cp": false,
+  "rbi": false,
+  "includeUnverified": false,
+  "stprOverride": null,
+  "uprOverride": null,
+  "autoPatch": true,
+  "patchL": 304.8,
+  "patchW": 304.8,
+  "patchMargin": 50,
+  "patchT": 6.35
+ },
+ "plates": {},
+ "indications": [],
+ "features": [],
+ "nozzles": [],
+ "floorUT": {
+  "areas": [],
+  "cz": {
+   "on": false,
+   "spacing": 3000,
+   "start": 0,
+   "size": 150,
+   "shell": false,
+   "rd": {}
+  },
+  "plates": {
+   "on": false,
+   "rd": {}
+  }
+ },
+ "shell": {
+  "courses": [
+   {
+    "id": "c0008",
+    "h": 3200,
+    "tNom": 8,
+    "tMin": null
+   },
+   {
+    "id": "c0009",
+    "h": 3200,
+    "tNom": 6,
+    "tMin": null
+   },
+   {
+    "id": "c0010",
+    "h": 3200,
+    "tNom": 6,
+    "tMin": null
+   }
+  ],
+  "nLoc": null,
+  "start": 0,
+  "rd": {},
+  "zones": [
+   {
+    "id": "mxqfxzcgv6bocr",
+    "start": 25,
+    "end": 600,
+    "step": 25
+   },
+   {
+    "id": "mxqfxzcgwgg9sn",
+    "start": 900,
+    "end": null,
+    "step": 300
+   }
+  ],
+  "extraZ": [],
+  "notes": "",
+  "matl": "ASTM A516 Gr. 70"
+ },
+ "roof": {
+  "type": "none",
+  "fixed": {
+   "kind": "Cone roof",
+   "support": "Column supported",
+   "slope": "",
+   "tNom": null,
+   "tMin": 2.3,
+   "notes": "",
+   "pts": []
+  },
+  "floating": {
+   "kind": "Single-deck pontoon",
+   "rimGap": 200,
+   "pontW": 1800,
+   "pontN": null,
+   "pontStart": 0,
+   "plateW": 1800,
+   "plateL": 6000,
+   "orient": "h",
+   "stagger": 0.5,
+   "deckNom": null,
+   "deckMin": 2.3,
+   "ut": {},
+   "pont": {},
+   "notes": ""
+  },
+  "seal": {
+   "std": {
+    "kb": true,
+    "ca": true,
+    "custom": false
+   },
+   "custom": {
+    "pArea": null,
+    "pWidth": null,
+    "sArea": null,
+    "sWidth": null,
+    "shoeAbove": null,
+    "shoeBelow": null,
+    "label": ""
+   },
+   "date": "",
+   "inspector": "",
+   "level": "",
+   "notes": "",
+   "primary": {
+    "type": "Mechanical shoe",
+    "shoeAbove": null,
+    "shoeBelow": null,
+    "shoeHeight": null,
+    "notes": "",
+    "noGaps": false,
+    "gaps": []
+   },
+   "secondary": {
+    "type": "Rim-mounted wiper",
+    "notes": "",
+    "noGaps": false,
+    "gaps": []
+   },
+   "checks": {}
+  }
+ },
+ "settle": {
+  "date": "",
+  "surveyor": "",
+  "instrument": "",
+  "benchmark": "",
+  "level": "",
+  "notes": "",
+  "n": null,
+  "start": 0,
+  "eu": "mm",
+  "rod": false,
+  "el": {},
+  "Y": null,
+  "E": null,
+  "yeAuto": true,
+  "H": null,
+  "curveMode": "api",
+  "kRoof": "auto",
+  "arcs": null,
+  "edge": [],
+  "dep": [],
+  "ep": {
+   "at0": true,
+   "tol": 3,
+   "rd": {},
+   "st": {},
+   "zones": [
+    {
+     "id": "mxqfxzcg2hc5f5",
+     "start": 150,
+     "end": 600,
+     "step": 150
+    },
+    {
+     "id": "mxqfxzcgabmp66",
+     "start": 900,
+     "end": 3000,
+     "step": 300
+    }
+   ]
+  },
+  "curve": [],
+  "curveSrc": ""
+ },
+ "secs": {
+  "floor": {
+   "nde": [],
+   "obs": [],
+   "recs": []
+  },
+  "shell": {
+   "nde": [],
+   "obs": [],
+   "recs": []
+  },
+  "froof": {
+   "nde": [],
+   "obs": [],
+   "recs": []
+  },
+  "flroof": {
+   "nde": [],
+   "obs": [],
+   "recs": []
+  },
+  "nozzles": {
+   "nde": [],
+   "obs": [],
+   "recs": []
+  },
+  "found": {
+   "nde": [],
+   "obs": [],
+   "recs": []
+  },
+  "settle": {
+   "nde": [],
+   "obs": [],
+   "recs": []
+  }
+ },
+ "summary": {
+  "scope": "",
+  "condition": "",
+  "narrative": "",
+  "nextExt": "",
+  "nextInt": "",
+  "nextUT": "",
+  "rts": "",
+  "issued": "",
+  "defRev": 0,
+  "assessBy": "",
+  "assessDate": ""
+ },
+ "defSeq": 0,
+ "status": {
+  "stage": "inspection",
+  "planned": "",
+  "due": "",
+  "inspector": "",
+  "reviewer": "",
+  "notes": "",
+  "history": [
+   {
+    "stage": "inspection",
+    "at": 1797000000000
+   }
+  ]
+ },
+ "scope": [
+  "shell"
+ ]
+}

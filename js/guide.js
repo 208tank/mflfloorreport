@@ -7,7 +7,7 @@
 // Text is written as HTML. [[view|Label]] becomes a button that opens that page when a job is open (plain bold text
 // otherwise). Keep sentences short and plain: this guide is shared with field crews.
 
-export const GUIDE_VERSION = '3.43.0';
+export const GUIDE_VERSION = '3.46.0';
 export const GUIDE_URL = 'https://208tank.github.io/mflfloorreport/';
 
 export const GUIDE = [
@@ -51,19 +51,49 @@ or without a connection once it has been opened.</p>
 <p>For a small tank or a one-off job you don't need the registry or the whole tank set-up. The [[dash|Dashboard]] has four
 <b>Quick start</b> buttons at the top:</p>
 <ol>
-<li><b>Floor map DWG</b> — the plate layout, indications and prove-ups as a drawing sheet <i>(coming in a later release)</i>.</li>
-<li><b>Tilt / settlement</b> — shell elevations, planar tilt, out of plumb and the low side <i>(coming in a later release)</i>.</li>
+<li><b>Floor map DWG</b> — the plate layout, indications and prove-ups as a drawing sheet (below).</li>
+<li><b>Tilt / settlement</b> — planar tilt, out of plumb, the low side and edge settlement (below).</li>
 <li><b>Small tank inspection</b> — the small tank checklist and report.</li>
-<li><b>t-min and remaining life</b> — minimum thickness, corrosion rate and remaining life <i>(coming in a later release)</i>.</li>
+<li><b>t-min and remaining life</b> — shell t-min to API 653 §4.3.3, corrosion rate and remaining life, and any other part with a known t-min (below).</li>
 </ol>
-<p>Click one, fill in the short form (units, tank ID and, for a small tank, the diameter; the rest is optional) and press
+<p>Click one, fill in the short form (units, tank ID and, except for t-min, the diameter; the rest is optional) and press
 <b>Start</b>. The job opens on the page that tool uses, at <i>Inspection ongoing</i>.</p>
 <ul>
 <li>A quick job shows <b>Quick</b> on its Dashboard card and in the header. The <b>Full / Quick</b> buttons above the board show one kind only.</li>
 <li>Add any other tank details later in [[setup|Tank setup]].</li>
 <li>A quick job is <b>not locked</b> when it is marked Complete. Its report is still kept as an issued revision in [[revs|Revisions]], so you can always see what was sent.</li>
 <li>If the job grows, [[setup|Tank setup]] → <b>Convert to full job</b> keeps everything entered. From then on it locks when Complete, like any full job.</li>
-</ul>` },
+</ul>
+<p><b>t-min and remaining life.</b> The quick start opens the [[tmin|t-min and remaining life]] page (in the menu for these jobs only):</p>
+<ol>
+<li><b>Design basis</b>: diameter, product SG, maximum fill height (blank = shell height), inspection date, and the <b>year built</b> or the
+<b>years in service</b>. Pick the code, edition, shell material and joint, or leave the defaults (shown).</li>
+<li><b>Shell courses</b>: make the courses (equal heights from the shell height, or <b>+ Course on top</b>), then for each course its
+nominal t and <b>minimum reading</b>. t-min is calculated (§4.3.3.1); type a t-min only to override it. Leave <b>previous t</b> blank to
+work the corrosion rate from the nominal over the years in service; a previous reading needs the years since it was taken.</li>
+<li><b>Other components</b>: roof plates, nozzle necks, a patch — anything with a t-min you already know. Note where that t-min came from.</li>
+<li><b>Results</b>: the shortest remaining life, the UT thickness (§6.3.3.2) and external (§6.3.2.1) intervals with their due dates, and
+the maximum fill and hydrotest heights. The [[report|Report]] prints a short calculation sheet: results, then the working.</li>
+</ol>
+<p><b>Floor map DWG.</b> The form also takes the plate width and length, the bottom nominal thickness and the annular ring; blank
+sizes use standard 8 × 30 ft (2.4 × 9 m) plates. The job opens on the Floor map: place the indications and prove them up as in
+Steps 3 and 4 (the menu shows the Floor section only). The [[report|Report]] prints the floor drawing sheet and the indication
+table. It is <b>not</b> an API 653 evaluation unless you tick <b>Include the API 653 floor evaluation</b> (on the Report screen or
+in Tank setup): then results by area, the repairs and the §4.4.5 calculation are added. Set the tank age, Oᵣ and limits on
+Floor → Analysis first.</p>
+<p><b>Tilt / settlement.</b> The quick start opens the [[tilt|Tilt and settlement]] page. Pick the method:</p>
+<ul>
+<li><b>Four-station planar method</b> (default, small tanks): shell-base elevations and / or out-of-plumb readings over a level at
+0°, 90°, 180° and 270°. It gives the height difference, the low side, the twist, the loss of freeboard and the out of plumb,
+checked against API 653 §10.5.2.1 or a limit you enter. Enter the drain angle to see whether the low side is toward it.</li>
+<li><b>API 653 Annex B</b>: enter the full survey (8 stations or more) on the [[settle|Settlement survey]] page; the results are
+summarised on the tilt page and printed with the plan and the cosine-fit chart.</li>
+<li><b>API 12R1</b>: the planar readings against the limits you enter from your copy (clause numbers only).</li>
+</ul>
+<p>Add <b>edge settlement</b> stations (largest settlement and breakover from the shell) on the same page. The [[report|Report]]
+prints the evaluation sheet: results, then the working.</p>
+<p class="tip"><b>Tip:</b> a reading below t-min shows <i>evaluate per §4.3.2</i>; below 60 % of t-min it fails §4.3.2.1. The sheet does not
+make the §4.3.2 corroded-area evaluation for you.</p>` },
 
   { id: 'mfl', title: 'Step 3 — MFL scan: record indications on the floor map', html: `
 <ol>

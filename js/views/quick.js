@@ -27,16 +27,24 @@ function startDlg(k) {
   const q = QUICK_OF.get(k); if (!q?.ready) return;
   const dlg = $('#dlg');
   const fld = (label, name, extra = '') => `<label class="fld"><span class="lbl">${label}</span><span class="ctl">${extra || `<input name="${name}" autocomplete="off">`}</span></label>`;
-  const len = (u) => (u === 'metric' ? 'm' : 'ft');
+  const len = (u) => (u === 'metric' ? 'm' : 'ft'), sml = (u) => (u === 'metric' ? 'mm' : 'in');
   $('#dlgBody').innerHTML = `<form class="ni-dlg qs-dlg" method="dialog">
     <div class="ed-head"><h2>Quick start — ${h(q.label)}</h2><button aria-label="Close" type="button" class="btn sm ghost" data-qs="close">✕</button></div>
-    <p class="muted small">${h(q.desc)} Only the tank ID${k === 'small' ? ' and diameter are' : ' is'} needed now; everything else can be added later.</p>
+    <p class="muted small">${h(q.desc)} Only the tank ID${k === 'small' || k === 'tilt' ? ' and diameter are' : ' is'} needed now; everything else can be added later.</p>
     <h3>Tank</h3><div class="fgrid">
       ${fld('Units', 'units', `<select name="units"><option value="imperial" ${lastUnits === 'imperial' ? 'selected' : ''}>ft-in (in)</option><option value="metric" ${lastUnits === 'metric' ? 'selected' : ''}>metric (mm)</option></select>`)}
       ${fld('Tank ID *', 'tankId')}
-      ${fld(`Diameter (<span data-u>${len(lastUnits)}</span>)${k === 'small' ? ' *' : ''}`, 'diameter', '<input name="diameter" inputmode="decimal" autocomplete="off">')}
+      ${fld(`Diameter (<span data-u>${len(lastUnits)}</span>)${k === 'small' || k === 'tilt' ? ' *' : ''}`, 'diameter', '<input name="diameter" inputmode="decimal" autocomplete="off">')}
       ${fld(`Shell height (<span data-u>${len(lastUnits)}</span>)`, 'height', '<input name="height" inputmode="decimal" autocomplete="off">')}
     </div>
+    ${k === 'floor' ? `<h3>Floor</h3><div class="fgrid">
+      ${fld(`Plate width (<span data-u>${len(lastUnits)}</span>)`, 'plateW', `<input name="plateW" inputmode="decimal" autocomplete="off" placeholder="${lastUnits === 'metric' ? '2.4' : '8'}">`)}
+      ${fld(`Plate length (<span data-u>${len(lastUnits)}</span>)`, 'plateL', `<input name="plateL" inputmode="decimal" autocomplete="off" placeholder="${lastUnits === 'metric' ? '9' : '30'}">`)}
+      ${fld(`Bottom nominal t (<span data-us>${sml(lastUnits)}</span>)`, 'tBottom', `<input name="tBottom" inputmode="decimal" autocomplete="off" placeholder="${lastUnits === 'metric' ? '6.35' : '0.25'}">`)}
+      ${fld('Annular ring', 'annular', '<select name="annular"><option value="">No</option><option value="yes">Yes</option></select>')}
+      ${fld(`Annular width inside shell (<span data-us>${sml(lastUnits)}</span>)`, 'annW', '<input name="annW" inputmode="decimal" autocomplete="off">')}
+      ${fld(`Annular nominal t (<span data-us>${sml(lastUnits)}</span>)`, 'tAnnular', '<input name="tAnnular" inputmode="decimal" autocomplete="off">')}
+    </div><p class="muted small">Blank plate sizes use the standard 8 × 30 ft (2.4 × 9 m) plates. Adjust the layout later in Tank setup or on the Floor map.</p>` : ''}
     <h3>Job</h3><div class="fgrid">
       ${fld('Client', 'client')}${fld('Facility / site / LSD', 'site')}
       ${fld('Inspection date', 'inspDate', `<input type="date" name="inspDate" value="${todayISO()}">`)}
@@ -47,7 +55,7 @@ function startDlg(k) {
     <div class="acts end"><button type="button" class="btn" data-qs="close">Cancel</button><button type="submit" class="btn primary" data-qs="go">Start</button></div>
   </form>`;
   const form = $('.qs-dlg', dlg), err = $('.ni-err', form);
-  form.units.onchange = () => { for (const s of form.querySelectorAll('[data-u]')) s.textContent = len(form.units.value); };
+  form.units.onchange = () => { for (const s of form.querySelectorAll('[data-u]')) s.textContent = len(form.units.value); for (const s of form.querySelectorAll('[data-us]')) s.textContent = sml(form.units.value); };
   const go = async () => {
     const f = Object.fromEntries(new FormData(form));
     const miss = quickMissing(k, f);
@@ -55,7 +63,7 @@ function startDlg(k) {
     lastUnits = f.units;
     const j = makeQuickJob(k, f);
     dlg.close();
-    await createJob(j, k === 'small' ? 'small' : 'setup');
+    await createJob(j, { small: 'small', tmin: 'tmin', tilt: 'tilt', floor: 'map' }[k] || 'setup');
     toast(`Quick job started: ${j.info.tankId} — ${q.label}`);
   };
   form.onsubmit = (e) => { e.preventDefault(); go(); };
@@ -69,6 +77,7 @@ export function quickCardHTML(j) {
   if (!j?.quick) return '';
   return `<section class="card qk-card"><h2>Quick job — ${h(quickLabel(j))}</h2>
     <p class="small">Started from a quick start, so only the details this tool needs were asked for. Fill in more here whenever you like. A quick job is <b>not locked</b> when it is marked Complete: its report is still kept as an issued revision.</p>
+    ${j.quick === 'floor' ? `<label class="chk"><input type="checkbox" data-bind="calc.dwgMrt" data-kind="bool" ${j.calc?.dwgMrt ? 'checked' : ''}><span>Include the <b>API 653 floor evaluation</b> on the drawing sheet report (set the tank age, Oᵣ and limits on Floor → Analysis).</span></label>` : ''}
     <div class="acts"><button class="btn sm" data-act="quick-convert">Convert to full job</button><span class="muted small">Keeps everything entered; the job then locks when Complete, like any full job.</span></div></section>`;
 }
 

@@ -22,6 +22,9 @@ import { floorParts } from './report/floor.js';
 import { calcAnnular, calcCritical, calcFloor, calcNozzles, calcPatches, calcRoof, calcSeal, calcSettle, calcShell } from './report/calcapp.js';
 import { buildSmallReport } from './report/small.js';
 import { isSmall } from './small.js';
+import { buildTminReport } from './report/tmin.js';
+import { buildTiltReport } from './report/tilt.js';
+import { buildFloorDwgReport } from './report/floordwg.js';
 
 const yn = (b) => (b ? 'Yes' : 'No');
 const or = (v, d = '—') => (v === null || v === undefined || v === '' ? d : v);
@@ -32,7 +35,8 @@ export const REPORT_MAP_LAYERS = [['mapInds', 'Indications', 'showInds'], ['mapI
   ['mapPatches', 'Repair patches', 'showPatches'], ['mapUT', 'UT readings', 'showUT'], ['mapScan', 'MFL scan coverage', 'showScan']];
 export function mapLayersOf(opts) { const o = opts || {}; return Object.fromEntries(REPORT_MAP_LAYERS.map(([k, , m]) => [m, o[k] !== false])); }
 
-export function legendHTML() {
+/** The floor plan legend; repairs: false leaves out the repair and patch items (floor DWG sheet without the evaluation). */
+export function legendHTML({ repairs = true } = {}) {
   const item = (cls, label, svg) => `<span class="lg"><svg viewBox="-6 -6 12 12" width="14" height="14">${svg}</svg>${label}</span>`;
   return `<div class="legend">
     ${item('ps', 'Product side', `<circle r="4.5" fill="${COLORS.ps}"/>`)}
@@ -40,14 +44,18 @@ export function legendHTML() {
     ${item('both', 'Both sides', `<circle r="4.5" fill="${COLORS.ss}"/><path d="M-4.5 0A4.5 4.5 0 0 1 4.5 0Z" fill="${COLORS.ps}"/>`)}
     ${item('pend', 'Pending prove-up', `<circle r="4" fill="#fff" stroke="${COLORS.pending}" stroke-width="1.6"/>`)}
     ${item('nri', 'No indication', `<path d="M-4-4L4 4M-4 4L4-4" stroke="${COLORS.nri}" stroke-width="1.6"/>`)}
-    ${item('rep', 'Repair', `<circle r="5" fill="none" stroke="#b91c1c" stroke-width="1.3" stroke-dasharray="2 1.3"/>`)}
+    ${repairs ? item('rep', 'Repair', `<circle r="5" fill="none" stroke="#b91c1c" stroke-width="1.3" stroke-dasharray="2 1.3"/>`) : ''}
     ${item('cz', 'Critical zone limit', `<path d="M-5 0H5" stroke="#c2410c" stroke-width="1.4" stroke-dasharray="2.5 1.5"/>`)}
-    ${item('patch', 'Patch plate', `<rect x="-5" y="-4" width="10" height="8" fill="rgba(234,88,12,.18)" stroke="#c2410c" stroke-width="1"/>`)}
+    ${repairs ? item('patch', 'Patch plate', `<rect x="-5" y="-4" width="10" height="8" fill="rgba(234,88,12,.18)" stroke="#c2410c" stroke-width="1"/>`) : ''}
     ${item('not', 'Not scanned', `<rect x="-5" y="-4" width="10" height="8" fill="url(#lg-hatch)" stroke="#5b6470" stroke-width=".6"/><defs><pattern id="lg-hatch" width="2.5" height="2.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.5" height="2.5" fill="#eceef1"/><line y2="2.5" stroke="#9aa3ad" stroke-width=".7"/></pattern></defs>`)}
   </div>`;
 }
 
 export function buildReport(job, layout, calc, company, photos, opts) {
+  if (job.quick === 'tmin') return buildTminReport(job, company, opts || {}); // v3.44: the t-min quick job prints its calculation sheet
+  if (job.quick === 'tilt') return buildTiltReport(job, company, opts || {}); // v3.45: the tilt quick job prints its evaluation sheet
+  if (job.quick === 'floor') return buildFloorDwgReport(job, layout, calc, company, photos, opts || {}, { legendHTML, // v3.46: the floor map DWG sheet
+    floorMap: (extra = {}) => renderMapSVG(job, layout, { calc, print: true, ...mapLayersOf(opts), ...extra, floorOf: (ft) => itemFloor(layout, ft) }) });
   // S3 / S4: the small tank template; the photo and floor-drawing helpers of this module are passed in
   if (isSmall(job)) return buildSmallReport(job, layout, calc, company, photos, opts || {}, { legendHTML, fig, photoNo, indPhotoNo, phBox,
     floorMap: () => renderMapSVG(job, layout, { calc, print: true, ...mapLayersOf(opts), floorOf: (ft) => itemFloor(layout, ft) }) });

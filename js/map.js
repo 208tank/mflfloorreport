@@ -189,7 +189,7 @@ export function renderMapSVG(job, layout, opts = {}) {
     const col = COLORS[res] || COLORS.pending;
     const sel = opts.selected === ind.id;
     out.push(`<g class="ind r-${res}${sel ? ' sel' : ''}" data-ind="${esc(ind.id)}">`);
-    if (a?.repair || a?.status === 'below MRT') out.push(`<circle cx="${x}" cy="${y}" r="${f(mr * 1.9)}" class="rep${a.status === 'below MRT' ? ' bad' : ''}" stroke-width="${f(s * 0.35)}"/>`);
+    if (opts.showRepairs !== false && (a?.repair || a?.status === 'below MRT')) out.push(`<circle cx="${x}" cy="${y}" r="${f(mr * 1.9)}" class="rep${a.status === 'below MRT' ? ' bad' : ''}" stroke-width="${f(s * 0.35)}"/>`);
     if (sel) out.push(`<circle cx="${x}" cy="${y}" r="${f(mr * 2.7)}" class="selring" stroke-width="${f(s * 0.45)}"/>`);
     if (res === 'nri') out.push(`<path d="M${f(pos.x - mr)} ${f(-pos.y - mr)}L${f(pos.x + mr)} ${f(-pos.y + mr)}M${f(pos.x - mr)} ${f(-pos.y + mr)}L${f(pos.x + mr)} ${f(-pos.y - mr)}" stroke="${col}" stroke-width="${f(s * 0.45)}"/>`);
     else if (res === 'other') out.push(`<path d="M${f(pos.x)} ${f(-pos.y - mr)}L${f(pos.x + mr)} ${f(-pos.y)}L${f(pos.x)} ${f(-pos.y + mr)}L${f(pos.x - mr)} ${f(-pos.y)}Z" fill="none" stroke="${col}"/>`);

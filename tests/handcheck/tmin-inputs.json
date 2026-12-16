@@ -1,0 +1,641 @@
+{
+ "imperial": {
+  "units": "imperial",
+  "inspDate": "2026-12-01",
+  "tank": {
+   "diameter": 12192,
+   "height": 9753.6,
+   "tBottom": 6.35,
+   "tAnnular": null,
+   "bottomType": "Lap welded",
+   "coating": "None",
+   "cp": false,
+   "rpb": false,
+   "yearBuilt": "1996",
+   "lastInternal": "",
+   "prevReport": "",
+   "code": "API 650",
+   "edition": "",
+   "supp": "",
+   "sg": 0.85,
+   "fillH": null,
+   "opTemp": null,
+   "src": {},
+   "maker": "",
+   "serialNo": "",
+   "capacity": "",
+   "matFloor": "",
+   "matShell": "",
+   "matRoof": ""
+  },
+  "tmin": {
+   "yrs": null,
+   "shell": {
+    "c0001": {
+     "act": 7.112
+    },
+    "c0003": {
+     "act": 4.571999999999999,
+     "prev": 6.095999999999999,
+     "yrs": 10
+    },
+    "c0004": {
+     "act": 4.724399999999999
+    }
+   },
+   "lines": [
+    {
+     "id": "l0005",
+     "comp": "Fixed roof plate",
+     "loc": "near the vent",
+     "tNom": 4.762499999999999,
+     "prev": null,
+     "act": 3.0479999999999996,
+     "tMin": 2.2859999999999996,
+     "yrs": null,
+     "note": ""
+    },
+    {
+     "id": "l0006",
+     "comp": "Nozzle N2 neck",
+     "loc": "6 o'clock",
+     "tNom": 7.112,
+     "prev": null,
+     "act": 2.54,
+     "tMin": 3.0479999999999996,
+     "yrs": null,
+     "note": ""
+    },
+    {
+     "id": "l0007",
+     "comp": "Patch P-1",
+     "loc": "course 1 at 90°",
+     "tNom": 7.9375,
+     "prev": 7.619999999999999,
+     "act": 7.619999999999999,
+     "tMin": 5.08,
+     "yrs": 5,
+     "note": ""
+    }
+   ],
+   "notes": "Nozzle neck t-min from the owner's piping specification."
+  },
+  "courses": [
+   {
+    "id": "c0001",
+    "h": 2438.4,
+    "tNom": 7.9375,
+    "tMin": null,
+    "Sd": 25600,
+    "St": 28200,
+    "SdMPa": 177,
+    "StMPa": 194,
+    "E": 0.7
+   },
+   {
+    "id": "c0002",
+    "h": 2438.4,
+    "tNom": 6.35,
+    "tMin": null,
+    "Sd": 25600,
+    "St": 28200,
+    "SdMPa": 177,
+    "StMPa": 194,
+    "E": 0.7
+   },
+   {
+    "id": "c0003",
+    "h": 2438.4,
+    "tNom": 6.35,
+    "tMin": null,
+    "Sd": 28200,
+    "St": 28800,
+    "SdMPa": 194,
+    "StMPa": 199,
+    "E": 0.7
+   },
+   {
+    "id": "c0004",
+    "h": 2438.4,
+    "tNom": 4.762499999999999,
+    "tMin": 2.54,
+    "Sd": 28200,
+    "St": 28800,
+    "SdMPa": 194,
+    "StMPa": 199,
+    "E": 0.7
+   }
+  ],
+  "grid": [
+   [
+    2438.4,
+    6.1975999999999996
+   ],
+   [
+    3048,
+    6.095999999999999
+   ],
+   [
+    2438.4,
+    6.1975999999999996
+   ],
+   [
+    3048,
+    5.8674
+   ],
+   [
+    2438.4,
+    6.1975999999999996
+   ],
+   [
+    3048,
+    6.095999999999999
+   ],
+   [
+    2438.4,
+    6.1975999999999996
+   ],
+   [
+    3048,
+    6.095999999999999
+   ]
+  ],
+  "app": {
+   "svc": {
+    "years": 30,
+    "src": "inspection year 2026 less year built 1996"
+   },
+   "B": {
+    "D": 12192,
+    "G": 0.85,
+    "fill": 9753.6,
+    "H": 9753.6,
+    "code": "API 650",
+    "edition": ""
+   },
+   "courses": [
+    {
+     "id": "c0001",
+     "course": 1,
+     "label": "Shell course 1",
+     "h": 2438.4,
+     "z0": 0,
+     "tMinCalc": 3.8842723214285715,
+     "tMinSet": null,
+     "tMinSrc": "API 653 §4.3.3.1",
+     "actSrc": "entered",
+     "gridMin": null,
+     "tNom": 7.9375,
+     "prev": null,
+     "base": 7.9375,
+     "baseSrc": "nominal",
+     "act": 7.112,
+     "tMin": 3.8842723214285715,
+     "years": 30,
+     "yearsSrc": "years in service",
+     "cr": 0.027516666666666665,
+     "rca": 3.2277276785714286,
+     "rl": 117.30082417582419,
+     "need": [],
+     "status": "ok",
+     "fillProd": 17605.303167420818,
+     "fillHydro": 16503.747692307694
+    },
+    {
+     "id": "c0002",
+     "course": 2,
+     "label": "Shell course 2",
+     "h": 2438.4,
+     "z0": 2438.4,
+     "tMinCalc": 2.8818794642857144,
+     "tMinSet": null,
+     "tMinSrc": "API 653 §4.3.3.1",
+     "actSrc": "Shell UT readings",
+     "gridMin": 5.8674,
+     "tNom": 6.35,
+     "prev": null,
+     "base": 6.35,
+     "baseSrc": "nominal",
+     "act": 5.8674,
+     "tMin": 2.8818794642857144,
+     "years": 30,
+     "yearsSrc": "years in service",
+     "cr": 0.016086666666666655,
+     "rca": 2.9855205357142856,
+     "rl": 185.58975563909786,
+     "need": [],
+     "status": "ok",
+     "fillProd": 17016.115113122178,
+     "fillHydro": 16107.331846153847
+    },
+    {
+     "id": "c0003",
+     "course": 3,
+     "label": "Shell course 3",
+     "h": 2438.4,
+     "z0": 4876.8,
+     "tMinCalc": 2.54,
+     "tMinSet": null,
+     "tMinSrc": "API 653 §4.3.3.1",
+     "actSrc": "entered",
+     "gridMin": null,
+     "tNom": 6.35,
+     "prev": 6.095999999999999,
+     "base": 6.095999999999999,
+     "baseSrc": "previous reading",
+     "act": 4.571999999999999,
+     "tMin": 2.54,
+     "years": 10,
+     "yearsSrc": "entered",
+     "cr": 0.1524,
+     "rca": 2.031999999999999,
+     "rl": 13.333333333333327,
+     "need": [],
+     "status": "ok",
+     "fillProd": 17432.904977375565,
+     "fillHydro": 15816.775384615383
+    },
+    {
+     "id": "c0004",
+     "course": 4,
+     "label": "Shell course 4",
+     "h": 2438.4,
+     "z0": 7315.200000000001,
+     "tMinCalc": 2.54,
+     "tMinSet": 2.54,
+     "tMinSrc": "entered",
+     "actSrc": "entered",
+     "gridMin": null,
+     "tNom": 4.762499999999999,
+     "prev": null,
+     "base": 4.762499999999999,
+     "baseSrc": "nominal",
+     "act": 4.724399999999999,
+     "tMin": 2.54,
+     "years": 30,
+     "yearsSrc": "years in service",
+     "cr": 0.0012700000000000007,
+     "rca": 2.1843999999999992,
+     "rl": 1719.9999999999984,
+     "need": [],
+     "status": "ok",
+     "fillProd": 20279.681809954753,
+     "fillHydro": 18609.68123076923
+    }
+   ],
+   "gov": {
+    "id": "c0003",
+    "course": 3,
+    "label": "Shell course 3",
+    "h": 2438.4,
+    "z0": 4876.8,
+    "tMinCalc": 2.54,
+    "tMinSet": null,
+    "tMinSrc": "API 653 §4.3.3.1",
+    "actSrc": "entered",
+    "gridMin": null,
+    "tNom": 6.35,
+    "prev": 6.095999999999999,
+    "base": 6.095999999999999,
+    "baseSrc": "previous reading",
+    "act": 4.571999999999999,
+    "tMin": 2.54,
+    "years": 10,
+    "yearsSrc": "entered",
+    "cr": 0.1524,
+    "rca": 2.031999999999999,
+    "rl": 13.333333333333327,
+    "need": [],
+    "status": "ok",
+    "fillProd": 17432.904977375565,
+    "fillHydro": 15816.775384615383
+   },
+   "intervals": {
+    "ut": {
+     "years": 6.666666666666663,
+     "src": "API 653 §6.3.3.2: lesser of 15 years and RCA / 2N (course 3)",
+     "date": "2033-08-01"
+    },
+    "ext": {
+     "years": 3.3333333333333317,
+     "src": "API 653 §6.3.2.1: lesser of 5 years and RCA / 4N (course 3)",
+     "date": "2030-04-02"
+    }
+   },
+   "fillProd": {
+    "v": 17016.115113122178,
+    "course": 2
+   },
+   "fillHydro": {
+    "v": 15816.775384615383,
+    "course": 3
+   },
+   "lines": [
+    {
+     "id": "l0005",
+     "label": "Fixed roof plate — near the vent",
+     "comp": "Fixed roof plate",
+     "loc": "near the vent",
+     "note": "",
+     "tNom": 4.762499999999999,
+     "prev": null,
+     "base": 4.762499999999999,
+     "baseSrc": "nominal",
+     "act": 3.0479999999999996,
+     "tMin": 2.2859999999999996,
+     "years": 30,
+     "yearsSrc": "years in service",
+     "cr": 0.05714999999999999,
+     "rca": 0.762,
+     "rl": 13.333333333333336,
+     "need": [],
+     "status": "ok"
+    },
+    {
+     "id": "l0006",
+     "label": "Nozzle N2 neck — 6 o'clock",
+     "comp": "Nozzle N2 neck",
+     "loc": "6 o'clock",
+     "note": "",
+     "tNom": 7.112,
+     "prev": null,
+     "base": 7.112,
+     "baseSrc": "nominal",
+     "act": 2.54,
+     "tMin": 3.0479999999999996,
+     "years": 30,
+     "yearsSrc": "years in service",
+     "cr": 0.1524,
+     "rca": -0.5079999999999996,
+     "rl": 0,
+     "need": [],
+     "status": "low"
+    },
+    {
+     "id": "l0007",
+     "label": "Patch P-1 — course 1 at 90°",
+     "comp": "Patch P-1",
+     "loc": "course 1 at 90°",
+     "note": "",
+     "tNom": 7.9375,
+     "prev": 7.619999999999999,
+     "base": 7.619999999999999,
+     "baseSrc": "previous reading",
+     "act": 7.619999999999999,
+     "tMin": 5.08,
+     "years": 5,
+     "yearsSrc": "entered",
+     "cr": 0,
+     "rca": 2.539999999999999,
+     "rl": "inf",
+     "need": [],
+     "status": "ok"
+    }
+   ],
+   "warnings": [
+    "Code edition not set: the joint efficiency is the default for API 650, E = 0.7 (Welded Lap (a) (7/16 in. max. t)). Pick the code edition or the joint if it is known."
+   ]
+  },
+  "appGrid": [
+   null,
+   5.8674,
+   null,
+   null
+  ]
+ },
+ "metric": {
+  "units": "metric",
+  "inspDate": "2026-11-20",
+  "tank": {
+   "diameter": 12000,
+   "height": 9600,
+   "tBottom": 6,
+   "tAnnular": null,
+   "bottomType": "Lap welded",
+   "coating": "None",
+   "cp": false,
+   "rpb": false,
+   "yearBuilt": "",
+   "lastInternal": "",
+   "prevReport": "",
+   "code": "API 650",
+   "edition": "",
+   "supp": "",
+   "sg": 1,
+   "fillH": 9000,
+   "opTemp": null,
+   "src": {},
+   "maker": "",
+   "serialNo": "",
+   "capacity": "",
+   "matFloor": "",
+   "matShell": "",
+   "matRoof": ""
+  },
+  "tmin": {
+   "yrs": 22,
+   "shell": {
+    "c0008": {
+     "act": 7.1
+    },
+    "c0009": {
+     "act": 2.2
+    },
+    "c0010": {
+     "act": 6
+    }
+   },
+   "lines": [],
+   "notes": ""
+  },
+  "courses": [
+   {
+    "id": "c0008",
+    "h": 3200,
+    "tNom": 8,
+    "tMin": null,
+    "Sd": 30000,
+    "St": 33000,
+    "SdMPa": 207,
+    "StMPa": 228,
+    "E": 0.7
+   },
+   {
+    "id": "c0009",
+    "h": 3200,
+    "tNom": 6,
+    "tMin": null,
+    "Sd": 30000,
+    "St": 33000,
+    "SdMPa": 207,
+    "StMPa": 228,
+    "E": 0.7
+   },
+   {
+    "id": "c0010",
+    "h": 3200,
+    "tNom": 6,
+    "tMin": null,
+    "Sd": 33000,
+    "St": 34200,
+    "SdMPa": 228,
+    "StMPa": 236,
+    "E": 0.7
+   }
+  ],
+  "grid": [],
+  "app": {
+   "svc": {
+    "years": 22,
+    "src": "entered"
+   },
+   "B": {
+    "D": 12000,
+    "G": 1,
+    "fill": 9000,
+    "H": 9600,
+    "code": "API 650",
+    "edition": ""
+   },
+   "courses": [
+    {
+     "id": "c0008",
+     "course": 1,
+     "label": "Shell course 1",
+     "h": 3200,
+     "z0": 0,
+     "tMinCalc": 3.530434782608696,
+     "tMinSet": null,
+     "tMinSrc": "API 653 §4.3.3.1",
+     "actSrc": "entered",
+     "gridMin": null,
+     "tNom": 8,
+     "prev": null,
+     "base": 8,
+     "baseSrc": "nominal",
+     "act": 7.1,
+     "tMin": 3.530434782608696,
+     "years": 22,
+     "yearsSrc": "years in service",
+     "cr": 0.04090909090909092,
+     "rca": 3.5695652173913035,
+     "rl": 87.25603864734295,
+     "need": [],
+     "status": "ok",
+     "fillProd": 17796.42857142857,
+     "fillHydro": 19571.42857142857
+    },
+    {
+     "id": "c0009",
+     "course": 2,
+     "label": "Shell course 2",
+     "h": 3200,
+     "z0": 3200,
+     "tMinCalc": 2.5,
+     "tMinSet": null,
+     "tMinSrc": "API 653 §4.3.3.1",
+     "actSrc": "entered",
+     "gridMin": null,
+     "tNom": 6,
+     "prev": null,
+     "base": 6,
+     "baseSrc": "nominal",
+     "act": 2.2,
+     "tMin": 2.5,
+     "years": 22,
+     "yearsSrc": "years in service",
+     "cr": 0.17272727272727273,
+     "rca": -0.2999999999999998,
+     "rl": 0,
+     "need": [],
+     "status": "below",
+     "fillProd": 8921.42857142857,
+     "fillHydro": 9471.42857142857
+    },
+    {
+     "id": "c0010",
+     "course": 3,
+     "label": "Shell course 3",
+     "h": 3200,
+     "z0": 6400,
+     "tMinCalc": 2.5,
+     "tMinSet": null,
+     "tMinSrc": "API 653 §4.3.3.1",
+     "actSrc": "entered",
+     "gridMin": null,
+     "tNom": 6,
+     "prev": null,
+     "base": 6,
+     "baseSrc": "nominal",
+     "act": 6,
+     "tMin": 2.5,
+     "years": 22,
+     "yearsSrc": "years in service",
+     "cr": 0,
+     "rca": 3.5,
+     "rl": "inf",
+     "need": [],
+     "status": "ok",
+     "fillProd": 22985.714285714286,
+     "fillHydro": 23557.142857142855
+    }
+   ],
+   "gov": {
+    "id": "c0009",
+    "course": 2,
+    "label": "Shell course 2",
+    "h": 3200,
+    "z0": 3200,
+    "tMinCalc": 2.5,
+    "tMinSet": null,
+    "tMinSrc": "API 653 §4.3.3.1",
+    "actSrc": "entered",
+    "gridMin": null,
+    "tNom": 6,
+    "prev": null,
+    "base": 6,
+    "baseSrc": "nominal",
+    "act": 2.2,
+    "tMin": 2.5,
+    "years": 22,
+    "yearsSrc": "years in service",
+    "cr": 0.17272727272727273,
+    "rca": -0.2999999999999998,
+    "rl": 0,
+    "need": [],
+    "status": "below",
+    "fillProd": 8921.42857142857,
+    "fillHydro": 9471.42857142857
+   },
+   "intervals": {
+    "ut": {
+     "years": 0,
+     "src": "API 653 §6.3.3.2: lesser of 15 years and RCA / 2N (course 2)",
+     "date": "2026-11-20"
+    },
+    "ext": {
+     "years": 0,
+     "src": "API 653 §6.3.2.1: lesser of 5 years and RCA / 4N (course 2)",
+     "date": "2026-11-20"
+    }
+   },
+   "fillProd": {
+    "v": 8921.42857142857,
+    "course": 2
+   },
+   "fillHydro": {
+    "v": 9471.42857142857,
+    "course": 2
+   },
+   "lines": [],
+   "warnings": [
+    "Code edition not set: the joint efficiency is the default for API 650, E = 0.7 (Welded Lap (a) (7/16 in. max. t)). Pick the code edition or the joint if it is known."
+   ]
+  },
+  "appGrid": [
+   null,
+   null,
+   null
+  ]
+ }
+}

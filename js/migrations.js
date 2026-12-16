@@ -120,7 +120,10 @@ export const JOB_STEPS = [
     run() { /* nothing to change */ } },
   { to: 9, name: 'Quick start jobs: floor map, tilt, small tank, t-min (no Complete lock)',
     notes: () => [],
-    run() { /* job.quick starts as '' (a full job); nothing existing changes */ } }
+    run() { /* job.quick starts as '' (a full job); nothing existing changes */ } },
+  { to: 10, name: 't-min and remaining life tool: minimum readings per course, other components, years in service',
+    notes: () => [],
+    run() { /* job.tmin starts empty (normalise fills it in); nothing existing changes */ } }
 ];
 export const JOB_SCHEMA = JOB_STEPS.at(-1).to;
 

@@ -9,6 +9,7 @@ import { defaultSettle, migrateSettle } from './settle.js';
 import { defaultSecs, migrateSecs, defaultSummary } from './sections.js';
 import { defaultSmall, migrateSmall } from './small.js';
 import { defaultFloorUT, migrateFloorUT } from './floorut.js';
+import { defaultTmin, migrateTmin } from './tmin.js';
 
 /** Quick start tools (schema 9); the list and labels are in quick.js, which imports this module. */
 const QUICK_TOOLS = ['floor', 'tilt', 'small', 'tmin'];
@@ -36,6 +37,7 @@ export function newJob(units = 'imperial') {
     info: { client: '', owner: '', site: '', location: '', tankId: '', product: '', service: '', reportNo: '', workOrder: '', jobNo: '', poNo: '', inspDate: today, zeroRef: 'N', notes: '' },
     tank: { diameter: null, height: null, tBottom: units === 'metric' ? 6 : 6.35, tAnnular: null, bottomType: 'Lap welded', coating: 'None', cp: false, rpb: false, yearBuilt: '', lastInternal: '', prevReport: '', code: 'API 650', edition: '', supp: '', sg: null, fillH: null, opTemp: null, src: {}, maker: '', serialNo: '', capacity: '', matFloor: '', matShell: '', matRoof: '' },
     personnel: [], repairs: {}, docctl: defaultDocCtl(),
+    tmin: defaultTmin(), // schema 10: the t-min and remaining life tool (tmin.js)
     quick: '', // schema 9: the quick start tool the job was started from ('' = a full job; quick.js)
     template: '', small: defaultSmall(), // schema 6: report template ('' = not chosen) and the small-tank checklist
     layout: units === 'metric' ? { ...defaultLayout(), plateW: 2400, plateL: 9000, annW: 600 } : defaultLayout(),
@@ -64,7 +66,7 @@ function normalise(job) {
     tank: { ...base.tank, ...(job.tank || {}), src: { ...((job.tank || {}).src || {}) } },
     personnel: Array.isArray(job.personnel) ? job.personnel : [], repairs: job.repairs && typeof job.repairs === 'object' && !Array.isArray(job.repairs) ? job.repairs : {},
     docctl: { ...defaultDocCtl(), ...(job.docctl || {}), dist: Array.isArray(job.docctl?.dist) ? job.docctl.dist : [] },
-    quick: QUICK_TOOLS.includes(job.quick) ? job.quick : '',
+    quick: QUICK_TOOLS.includes(job.quick) ? job.quick : '', tmin: migrateTmin(job.tmin),
     template: ['full', 'small'].includes(job.template) ? job.template : '', small: migrateSmall(job.small),
     layout: { ...base.layout, ...(job.layout || {}) },
     equip: { ...(job.equip || {}) },
