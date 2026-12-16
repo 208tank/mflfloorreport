@@ -117,7 +117,10 @@ export const JOB_STEPS = [
   // job files saved by v3.40 still open; a job left in Admin review is put back in Peer review (model.js normalise).
   { to: 8, name: 'Admin review stage (v3.40, removed in v3.41: such jobs return to Peer review)',
     notes: () => [],
-    run() { /* nothing to change */ } }
+    run() { /* nothing to change */ } },
+  { to: 9, name: 'Quick start jobs: floor map, tilt, small tank, t-min (no Complete lock)',
+    notes: () => [],
+    run() { /* job.quick starts as '' (a full job); nothing existing changes */ } }
 ];
 export const JOB_SCHEMA = JOB_STEPS.at(-1).to;
 

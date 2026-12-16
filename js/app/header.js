@@ -2,6 +2,8 @@
 import { S } from './state.js';
 import { changesText, fileChanges } from './persist.js';
 import { STAGE_LABEL } from '../model.js';
+import { isLocked } from './revisions.js';
+import { quickLabel } from '../quick.js';
 import { $ } from '../ui.js';
 import { esc as h } from '../util.js';
 
@@ -27,7 +29,7 @@ export function showFileState() {
 export function renderHeader() {
   const j = S.job, reg = !!j?.regEdit;
   if (reg) $('#jobTitle').innerHTML = `<b>${h(j.info.tankId || 'New tank')} <em class="stg st-reg">Registry</em></b><span>${h([j.info.client, j.info.site, 'editing the tank data'].filter(Boolean).join(' · '))}</span>`;
-  else $('#jobTitle').innerHTML = j ? `<b>${h(j.info.tankId || 'Untitled tank')}${j.rev ? ` <em class="rev">Rev ${j.rev}</em>` : ''}${j.status?.stage ? ` <em class="stg st-${j.status.stage}">${h(STAGE_LABEL[j.status.stage])}</em>` : ''}${j.status?.stage === 'complete' ? ' <em class="locked" title="The report has been issued; the job is read-only">Locked</em> <button type="button" class="btn sm" data-act="reopen" title="Unlock the job for changes (asks for a reason)">Reopen</button>' : ''}</b><span>${h([j.info.client, j.info.site, j.info.inspDate].filter(Boolean).join(' · '))}</span>` : '<span>No job open</span>';
+  else $('#jobTitle').innerHTML = j ? `<b>${h(j.info.tankId || 'Untitled tank')}${j.rev ? ` <em class="rev">Rev ${j.rev}</em>` : ''}${j.status?.stage ? ` <em class="stg st-${j.status.stage}">${h(STAGE_LABEL[j.status.stage])}</em>` : ''}${j.quick ? ` <em class="qk" title="Started from a quick start: not locked when Complete">Quick · ${h(quickLabel(j))}</em>` : ''}${isLocked(j) ? ' <em class="locked" title="The report has been issued; the job is read-only">Locked</em> <button type="button" class="btn sm" data-act="reopen" title="Unlock the job for changes (asks for a reason)">Reopen</button>' : ''}</b><span>${h([j.info.client, j.info.site, j.info.inspDate].filter(Boolean).join(' · '))}</span>` : '<span>No job open</span>';
   showFileState();
   $('#exportMenu').hidden = !j || reg;
   $('#saveFileBtn').hidden = !j || reg;

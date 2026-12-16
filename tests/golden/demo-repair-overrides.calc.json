@@ -1,6 +1,6 @@
 {
  "migrated": {
-  "schema": 8,
+  "schema": 9,
   "calc": {
    "years": 10,
    "stprYears": null,

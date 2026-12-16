@@ -7,7 +7,7 @@
 // Text is written as HTML. [[view|Label]] becomes a button that opens that page when a job is open (plain bold text
 // otherwise). Keep sentences short and plain: this guide is shared with field crews.
 
-export const GUIDE_VERSION = '3.42.0';
+export const GUIDE_VERSION = '3.43.0';
 export const GUIDE_URL = 'https://208tank.github.io/mflfloorreport/';
 
 export const GUIDE = [
@@ -46,6 +46,24 @@ or without a connection once it has been opened.</p>
 <li>[[equip|Equipment]] and personnel: the MFL scanner, reference plate, UT gauge, probe and block with calibration dates, and the people with their certifications.</li>
 </ol>
 <p class="tip"><b>Tip:</b> spend the time here. A correct plate layout and datum corners mean every indication and UT reading lands in the right spot on the drawing.</p>` },
+
+  { id: 'quick', title: 'Quick start — small tanks and one-off jobs', html: `
+<p>For a small tank or a one-off job you don't need the registry or the whole tank set-up. The [[dash|Dashboard]] has four
+<b>Quick start</b> buttons at the top:</p>
+<ol>
+<li><b>Floor map DWG</b> — the plate layout, indications and prove-ups as a drawing sheet <i>(coming in a later release)</i>.</li>
+<li><b>Tilt / settlement</b> — shell elevations, planar tilt, out of plumb and the low side <i>(coming in a later release)</i>.</li>
+<li><b>Small tank inspection</b> — the small tank checklist and report.</li>
+<li><b>t-min and remaining life</b> — minimum thickness, corrosion rate and remaining life <i>(coming in a later release)</i>.</li>
+</ol>
+<p>Click one, fill in the short form (units, tank ID and, for a small tank, the diameter; the rest is optional) and press
+<b>Start</b>. The job opens on the page that tool uses, at <i>Inspection ongoing</i>.</p>
+<ul>
+<li>A quick job shows <b>Quick</b> on its Dashboard card and in the header. The <b>Full / Quick</b> buttons above the board show one kind only.</li>
+<li>Add any other tank details later in [[setup|Tank setup]].</li>
+<li>A quick job is <b>not locked</b> when it is marked Complete. Its report is still kept as an issued revision in [[revs|Revisions]], so you can always see what was sent.</li>
+<li>If the job grows, [[setup|Tank setup]] → <b>Convert to full job</b> keeps everything entered. From then on it locks when Complete, like any full job.</li>
+</ul>` },
 
   { id: 'mfl', title: 'Step 3 — MFL scan: record indications on the floor map', html: `
 <ol>

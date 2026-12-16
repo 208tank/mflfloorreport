@@ -906,17 +906,17 @@ export default {
     await page.evaluate(async () => { const { db } = await import('./js/db.js'); for (let i = 0; i < 150 && !(await db.getMeta('baseline:v4')); i++) await new Promise((r) => setTimeout(r, 100)); });
     await page.evaluate(() => window.tfi.go('jobs'));
     await page.click('[data-act="job-open"][data-id="demo-a"]');
-    await page.waitForFunction(() => window.tfi.job()?.id === 'demo-a' && window.tfi.job().schema === 8);
+    await page.waitForFunction(() => window.tfi.job()?.id === 'demo-a' && window.tfi.job().schema === 9);
     await page.waitForTimeout(800); // let the migrated job save
     const r = await page.evaluate(async () => {
       const { db } = await import('./js/db.js');
       const revs = await db.jobRevisions('demo-a'), log = await db.migrationLog(), stored = await db.getJob('demo-a');
       return { revs: revs.map((x) => [x.n, x.reason, x.note, x.schema, x.job]), jobLog: log.filter((m) => m.kind === 'job' && m.jobId === 'demo-a').map((m) => [m.from, m.to]), storedSchema: stored.schema };
     });
-    assert.deepEqual(r.revs.map((x) => x.slice(0, 4)), [[1, 'migration', 'Baseline at upgrade to the data integrity version', 1], [2, 'migration', 'Before migration from schema 1 to 8', 1]]);
+    assert.deepEqual(r.revs.map((x) => x.slice(0, 4)), [[1, 'migration', 'Baseline at upgrade to the data integrity version', 1], [2, 'migration', 'Before migration from schema 1 to 9', 1]]);
     assert.deepEqual(r.revs[1][4], before.jobs.find((j) => j.id === 'demo-a'), 'the revision holds the job exactly as stored before the migration');
-    assert.deepEqual(r.jobLog, [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8]]);
-    assert.equal(r.storedSchema, 8);
+    assert.deepEqual(r.jobLog, [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9]]);
+    assert.equal(r.storedSchema, 9);
     // opening it again adds no revision and no log entry
     const openVia = (id) => page.evaluate((i) => { window.tfi.go('jobs'); document.querySelector(`[data-act="job-open"][data-id="${i}"]`).click(); }, id);
     await openVia('demo-b');
@@ -1787,6 +1787,65 @@ export default {
     await page.context().close();
   },
 
+  async 'quick start: the Dashboard tiles start a small tank job from a short form; quick jobs are not locked; convert to full'({ browser, url, appPage }) {
+    const page = await appPage(browser, url, { demo: false });
+    await page.evaluate(() => window.tfi.go('dash'));
+    await page.waitForSelector('.qstart .qtile');
+    assert.deepEqual(await page.$$eval('.qtile', (x) => x.map((e) => e.dataset.k)), ['floor', 'tilt', 'small', 'tmin']);
+    assert.deepEqual(await page.$$eval('.qtile', (x) => x.map((e) => e.disabled)), [true, true, false, true], 'only the small tank start is ready');
+    // the form needs a tank ID and a diameter
+    await page.click('.qtile[data-k="small"]');
+    await page.waitForSelector('.qs-dlg');
+    await page.click('.qs-dlg [data-qs="go"]');
+    assert.match(await page.$eval('.qs-dlg .ni-err', (e) => e.textContent), /tank ID.*diameter/);
+    await page.selectOption('.qs-dlg select[name="units"]', 'metric');
+    assert.equal(await page.$eval('.qs-dlg [data-u]', (e) => e.textContent), 'm');
+    await page.selectOption('.qs-dlg select[name="units"]', 'imperial');
+    await page.fill('.qs-dlg [name="tankId"]', 'QT-7'); await page.fill('.qs-dlg [name="diameter"]', '12'); await page.fill('.qs-dlg [name="height"]', '16');
+    await page.fill('.qs-dlg [name="client"]', 'Small Co'); await page.fill('.qs-dlg [name="inspector"]', 'Q. Inspector');
+    await page.selectOption('.qs-dlg select[name="title"]', 'ins');
+    await page.click('.qs-dlg [data-qs="go"]');
+    await page.waitForFunction(() => window.tfi.job()?.info?.tankId === 'QT-7' && window.__app.view === 'small');
+    const j = await page.evaluate(() => window.tfi.job());
+    assert.equal(j.quick, 'small'); assert.equal(j.template, 'small'); assert.equal(j.small.title, 'ins'); assert.equal(j.units, 'imperial');
+    assert.equal(j.tank.diameter, 3657.6); assert.equal(j.tank.height, 4876.8); assert.equal(j.status.stage, 'inspection'); assert.equal(j.schema, 9);
+    assert.equal(j.personnel[0]?.name, 'Q. Inspector');
+    assert.match(await page.$eval('#jobTitle', (e) => e.textContent), /Quick · Small tank inspection/);
+    // Dashboard: chip on the card; the Full / Quick filter
+    await page.evaluate(() => window.tfi.go('dash')); await page.waitForSelector('.tcard');
+    assert.match(await page.$eval('.tcard[data-dash="' + j.id + '"]', (e) => e.textContent), /Quick · Small tank inspection/);
+    await page.click('[data-act="dash-kind"][data-k="full"]'); await page.waitForTimeout(150);
+    assert.equal(await page.$('.tcard[data-dash="' + j.id + '"]'), null, 'Full hides the quick job');
+    await page.click('[data-act="dash-kind"][data-k="quick"]'); await page.waitForTimeout(150);
+    assert.ok(await page.$('.tcard[data-dash="' + j.id + '"]'), 'Quick shows it');
+    await page.click('[data-act="dash-kind"][data-k=""]');
+    // Complete: an issued revision is kept, but the job is not locked
+    await page.evaluate(() => window.tfi.go('setup'));
+    await page.waitForSelector('.qk-card');
+    await page.selectOption('select[data-bind="status.stage"]', 'complete');
+    await page.waitForFunction(() => window.tfi.job().issued);
+    await page.waitForTimeout(300);
+    assert.equal(await page.$('#jobTitle [data-act="reopen"]'), null, 'no Reopen on a quick job');
+    assert.equal(await page.$eval('input[data-bind="info.client"]', (e) => e.disabled), false, 'fields stay editable');
+    await page.fill('input[data-bind="info.client"]', 'Small Co 2'); await page.press('input[data-bind="info.client"]', 'Tab');
+    await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(async () => (await (await import('./js/db.js')).db.getJob(window.tfi.job().id)).info.client), 'Small Co 2', 'the change is saved');
+    const rev = await page.evaluate(async () => { const { db } = await import('./js/db.js'), jj = window.tfi.job(); return (await db.getRevision(`${jj.id}:${jj.issued.n}`))?.reason; });
+    assert.equal(rev, 'issued');
+    await page.evaluate(() => window.tfi.go('report')); await page.waitForTimeout(400);
+    assert.equal(await page.$('#issuedBar'), null, 'the Report screen shows the current report');
+    // convert to a full job: it is Complete, so it locks
+    await page.evaluate(() => window.tfi.go('setup'));
+    await page.click('[data-act="quick-convert"]');
+    await page.click('#confirmDlg [data-cf="yes"]');
+    await page.waitForSelector('#jobTitle [data-act="reopen"]');
+    assert.equal(await page.evaluate(() => window.tfi.job().quick), '');
+    assert.equal(await page.$('.qk-card'), null);
+    await page.waitForFunction(() => document.querySelector('input[data-bind="info.client"]')?.disabled);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  },
+
   async 'small tank S1: the template is suggested under 40 ft, chosen per job, and the checklist saves every item'({ browser, url, appPage }) {
     const page = await appPage(browser, url);
     const go = async (v) => { await page.evaluate((x) => window.tfi.go(x), v); await page.waitForTimeout(150); };
@@ -2142,7 +2201,7 @@ export default {
     assert.match(txt, /Approved by · Signature and date|P\. Approver/);
     // saved in the job
     const j = await page.evaluate(() => window.tfi.job());
-    assert.equal(j.schema, 8); assert.equal(j.docctl.approvedBy, 'P. Approver'); assert.equal(j.tank.src.opTemp, 'assumed');
+    assert.equal(j.schema, 9); assert.equal(j.docctl.approvedBy, 'P. Approver'); assert.equal(j.tank.src.opTemp, 'assumed');
     assert.equal(j.secs.shell.assess.by, 'E. Engineer'); assert.ok(!('inspector' in j.info));
     assert.deepEqual(page.errors, []);
     await page.context().close();

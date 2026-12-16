@@ -101,11 +101,11 @@ export async function openJob(id, view = 'map') {
 
 export function showMigrationNotes(notes) { toast('This job was updated from an older version of the app. ' + notes.join(' '), { label: 'OK', fn: () => {} }); }
 
-export async function createJob(job) {
+export async function createJob(job, view = '') {
   await db.putJob(job);
   checkStorage();
   await loadJobs();
-  await openJob(job.id, job.tank.diameter ? 'map' : 'setup');
+  await openJob(job.id, view || (job.tank.diameter ? 'map' : 'setup'));
 }
 
 defineView('jobs', viewJobs, afterJobs);

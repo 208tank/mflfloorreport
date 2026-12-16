@@ -13,7 +13,7 @@ import { $ } from '../ui.js';
 import { esc as h, sha256 } from '../util.js';
 
 /** A Complete job shows the report exactly as it was issued (stage 8b). */
-const issuedOf = (j) => (j?.status?.stage === 'complete' && j.issued ? j.issued : null);
+const issuedOf = (j) => (j?.status?.stage === 'complete' && j.issued && !j.quick ? j.issued : null); // a quick job is never locked, so it shows its current report
 
 /* Report options (R1): the section list (switch and order per chapter and appendix), drawing orientation and the
    content options, kept on this device (meta 'report:opts') so they last between sessions and apply to every job. */

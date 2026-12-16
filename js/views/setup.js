@@ -20,6 +20,7 @@ import { esc as h } from '../util.js';
 import { nozzleTableHTML } from './nozzles.js';
 import { shellBuildHTML } from './shell.js';
 import { templateCardHTML } from './small.js';
+import { quickCardHTML } from './quick.js';
 
 function viewSetup() {
   const j = S.job, L = j.layout, hasInd = j.indications.length > 0, reg = !!j.regEdit;
@@ -43,7 +44,7 @@ function viewSetup() {
     <div class="acts">${reg ? '<button class="btn" data-act="reg-done">Done</button>' : ''}<button class="btn primary" data-go="map">Go to floor map →</button></div></div>
   <div class="setup-grid">
     <div class="setup-forms">
-      ${scopeCard}${reg ? idCard : `<section class="card"><h2>Inspection</h2><div class="fgrid">
+      ${reg ? '' : quickCardHTML(j)}${scopeCard}${reg ? idCard : `<section class="card"><h2>Inspection</h2><div class="fgrid">
         ${field('Client', 'info.client')}${field('Owner / operator', 'info.owner', 'text', { ph: 'if not the client' })}
         ${field('Facility / site', 'info.site')}${field('Location / area', 'info.location', 'text', { ph: 'e.g. north tank farm, unit 3' })}
         ${field('Tank ID', 'info.tankId')}${field('Product', 'info.product')}

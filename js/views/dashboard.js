@@ -14,6 +14,8 @@ import { $, $$, toast } from '../ui.js';
 import { esc as h } from '../util.js';
 import { importJobFile, rememberFile } from './files.js';
 import { openJob } from './jobs.js';
+import { quickStripHTML } from './quick.js';
+import { QUICK_OF } from '../quick.js';
 
 export async function setStage(id, stage) {
   const now = Date.now();
@@ -48,6 +50,7 @@ function dashRows() {
   let list = [...rows.values()];
   const q = D.q.trim().toLowerCase();
   if (q) list = list.filter((r) => [r.tankId, r.client, r.site, r.reportNo, r.inspector, r.reviewer].join(' ').toLowerCase().includes(q));
+  if (D.kind) list = list.filter((r) => (D.kind === 'quick') === !!r.quick);
   const key = (r) => (r.stage === 'upcoming' ? r.planned || r.inspDate || '9' : r.due || r.inspDate || '9');
   return list.sort((a, b) => key(a).localeCompare(key(b)) || a.tankId.localeCompare(b.tankId, undefined, { numeric: true }));
 }
@@ -60,7 +63,7 @@ function viewDash() {
     const late = r.due && r.due < today && r.stage !== 'complete';
     const dates = [r.stage === 'upcoming' ? (r.planned ? `Planned ${fmtD(r.planned)}` : '') : r.inspDate ? `Inspected ${fmtD(r.inspDate)}` : '', r.due ? `<span class="${late ? 'bad' : ''}">Due ${fmtD(r.due)}${late ? ' — overdue' : ''}</span>` : ''].filter(Boolean).join(' · ');
     return `<div class="tcard${S.job?.id === r.id ? ' cur' : ''}${late ? ' late' : ''}" draggable="true" data-dash="${r.id}">
-      <div class="tc-top"><b>${h(r.tankId)}</b>${r.rev ? `<span class="muted small">Rev ${r.rev}</span>` : ''}</div>
+      <div class="tc-top"><b>${h(r.tankId)}</b>${r.quick ? `<span class="cchip qk" title="Quick job: not locked when Complete">Quick · ${h(QUICK_OF.get(r.quick)?.label || r.quick)}</span>` : ''}${r.rev ? `<span class="muted small">Rev ${r.rev}</span>` : ''}</div>
       <div class="small">${h([r.client, r.site].filter(Boolean).join(' · ')) || '<span class="muted">No client / site</span>'}</div>
       ${dates ? `<div class="small">${dates}</div>` : ''}
       ${r.inspector || r.reviewer ? `<div class="small muted">${r.inspector ? 'Insp. ' + h(r.inspector) : ''}${r.reviewer ? ' · Review ' + h(r.reviewer) : ''}</div>` : ''}
@@ -75,14 +78,15 @@ function viewDash() {
   const tiles = STAGES.map(([k, l]) => `<button class="stile st-${k}${D.stage === k ? ' on' : ''}" data-act="dash-stage" data-k="${k}"><b>${by[k].length}</b><span>${l}</span></button>`).join('');
   const body = D.mode === 'list'
     ? `<section class="card"><div class="tblwrap"><table class="grid dlist"><thead><tr><th>Tank</th><th>Client / site</th><th>Stage</th><th>Planned / inspected</th><th>Due</th><th>Inspector</th><th>Reviewer</th><th>Condition</th><th class="n">Open def.</th><th>Where</th><th></th></tr></thead><tbody>
-        ${rows.filter((r) => !D.stage || r.stage === D.stage).map((r) => `<tr class="${r.due && r.due < today && r.stage !== 'complete' ? 'is-bad' : ''}"><td><b>${h(r.tankId)}</b>${r.rev ? `<br><small class="muted">Rev ${r.rev}</small>` : ''}</td><td>${h(r.client)}<br><small class="muted">${h(r.site)}</small></td><td><select data-stage-of="${r.id}">${STAGES.map(([k, l]) => `<option value="${k}" ${r.stage === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td><td>${fmtD(r.stage === 'upcoming' ? r.planned : r.inspDate)}</td><td>${fmtD(r.due)}</td><td>${h(r.inspector)}</td><td>${h(r.reviewer)}</td><td class="small">${h(r.condition)}</td><td class="n">${r.open || '—'}${r.pri ? ` <small class="bad">(${r.pri} P1/P2)</small>` : ''}</td><td class="small">${r.where === 'device' ? 'Device' : r.where === 'folder' ? 'Folder' : 'Both'}${r.fileNewer ? ' <b class="warn-txt">· folder newer</b>' : ''}</td><td><button class="btn sm primary" data-act="dash-open" data-id="${r.id}">Open</button></td></tr>`).join('') || '<tr><td colspan="11" class="empty">No tanks.</td></tr>'}
+        ${rows.filter((r) => !D.stage || r.stage === D.stage).map((r) => `<tr class="${r.due && r.due < today && r.stage !== 'complete' ? 'is-bad' : ''}"><td><b>${h(r.tankId)}</b>${r.quick ? ` <span class="cchip qk">Quick</span>` : ''}${r.rev ? `<br><small class="muted">Rev ${r.rev}</small>` : ''}</td><td>${h(r.client)}<br><small class="muted">${h(r.site)}</small></td><td><select data-stage-of="${r.id}">${STAGES.map(([k, l]) => `<option value="${k}" ${r.stage === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td><td>${fmtD(r.stage === 'upcoming' ? r.planned : r.inspDate)}</td><td>${fmtD(r.due)}</td><td>${h(r.inspector)}</td><td>${h(r.reviewer)}</td><td class="small">${h(r.condition)}</td><td class="n">${r.open || '—'}${r.pri ? ` <small class="bad">(${r.pri} P1/P2)</small>` : ''}</td><td class="small">${r.where === 'device' ? 'Device' : r.where === 'folder' ? 'Folder' : 'Both'}${r.fileNewer ? ' <b class="warn-txt">· folder newer</b>' : ''}</td><td><button class="btn sm primary" data-act="dash-open" data-id="${r.id}">Open</button></td></tr>`).join('') || '<tr><td colspan="11" class="empty">No tanks.</td></tr>'}
       </tbody></table></div></section>`
     : `<div class="board">${STAGES.filter(([k]) => !D.stage || D.stage === k).map(([k, l]) => `<div class="bcol st-${k}" data-drop="${k}"><div class="bcol-h"><b>${l}</b><em>${by[k].length}</em></div>${by[k].map(card).join('') || '<p class="muted small bempty">Drag a tank here</p>'}</div>`).join('')}</div>`;
   return `<div class="page wide dash"><div class="page-head"><div><h1>Dashboard</h1><p class="muted">Every tank on this device and in the linked jobs folder, by stage. Drag a card to another column, or use its stage list. Stage changes are written to the job file in the folder so everyone sees them.</p></div>
     <div class="acts"><button class="btn primary" data-act="job-new">New tank</button><button class="btn" data-act="job-open-file">Open job file…</button></div></div>
+    ${quickStripHTML()}
     <div class="folderbar">${folderBar}</div>
     <div class="stiles">${tiles}</div>
-    <div class="dash-tools"><input type="search" id="dashQ" placeholder="Search tank, client, site, inspector…" value="${h(D.q)}"><div class="seg"><button class="btn sm${D.mode === 'board' ? ' on' : ''}" data-act="dash-mode" data-k="board">Board</button><button class="btn sm${D.mode === 'list' ? ' on' : ''}" data-act="dash-mode" data-k="list">List</button></div>${D.stage ? `<button class="btn sm ghost" data-act="dash-stage" data-k="${D.stage}">Show all stages</button>` : ''}</div>
+    <div class="dash-tools"><input type="search" id="dashQ" placeholder="Search tank, client, site, inspector…" value="${h(D.q)}"><div class="seg" aria-label="Which jobs">${[['', 'All jobs'], ['full', 'Full'], ['quick', 'Quick']].map(([k, l]) => `<button class="btn sm${D.kind === k ? ' on' : ''}" data-act="dash-kind" data-k="${k}">${l}</button>`).join('')}</div><div class="seg"><button class="btn sm${D.mode === 'board' ? ' on' : ''}" data-act="dash-mode" data-k="board">Board</button><button class="btn sm${D.mode === 'list' ? ' on' : ''}" data-act="dash-mode" data-k="list">List</button></div>${D.stage ? `<button class="btn sm ghost" data-act="dash-stage" data-k="${D.stage}">Show all stages</button>` : ''}</div>
     ${body}</div>`;
 }
 const afterDash = async () => { const before = S.dash.scanned; await dashInit(); if (!before && S.dash.scanned && S.view === 'dash') renderView(); };
@@ -111,6 +115,9 @@ onAction({
   },
   'dash-mode': async (el, id, e, act) => {
     S.dash.mode = el.dataset.k; renderView(); return;
+  },
+  'dash-kind': async (el) => {
+    S.dash.kind = el.dataset.k || ''; renderView(); return;
   },
   'dash-stage': async (el, id, e, act) => {
     S.dash.stage = S.dash.stage === el.dataset.k ? '' : el.dataset.k; renderView(); return;

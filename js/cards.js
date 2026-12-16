@@ -12,5 +12,5 @@ export function jobCard(j) {
   const since = (st.history || []).filter((x) => x.stage === st.stage).pop()?.at || null;
   return { id: j.id, tankId: j.info?.tankId || 'Untitled', client: j.info?.client || '', site: j.info?.site || '', inspDate: j.info?.inspDate || '', reportNo: j.info?.reportNo || '',
     inspector: personName(j, 'insp653') || st.inspector || '', reviewer: st.reviewer || '', stage: st.stage, planned: st.planned || '', due: st.due || '', since,
-    tankRef: j.tankRef || null, scope: j.scope || null, rev: j.rev || 0, savedAt: j.savedAt || 0, updated: j.updated || j.created || 0, condition: j.summary?.condition || '', open, pri, inds: indCount(j), diameter: j.tank?.diameter || null };
+    tankRef: j.tankRef || null, scope: j.scope || null, rev: j.rev || 0, savedAt: j.savedAt || 0, updated: j.updated || j.created || 0, condition: j.summary?.condition || '', open, pri, inds: indCount(j), diameter: j.tank?.diameter || null, quick: j.quick || '' };
 }

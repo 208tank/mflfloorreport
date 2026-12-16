@@ -7,6 +7,31 @@ drawing, the API 653 bottom minimum remaining thickness (MRT) calculation, and a
 Plain HTML, CSS and JavaScript modules. No build step, no server, no external libraries — it runs
 from GitHub Pages and keeps working with no connection once opened.
 
+## Quick start — small tanks and one-off jobs (v3.43.0, schema 9)
+
+The **Dashboard** opens with four **Quick start** buttons above the board, for jobs that don't need the registry or the
+whole tank set-up:
+
+1. **Floor map DWG** — plate layout, indications and prove-ups as a drawing sheet *(a later release)*.
+2. **Tilt / settlement** — planar tilt, out of plumb and the low side *(a later release)*.
+3. **Small tank inspection** — ready now.
+4. **t-min and remaining life** — *(a later release)*.
+
+A button opens a short form: units, tank ID and the diameter (required for a small tank), then shell height, client,
+site / LSD, inspection date, API 653 inspector and, for a small tank, the report title (all optional). **Start** makes
+the job, sets it to *Inspection ongoing* and opens the page the tool uses (the Small tank checklist).
+
+- A quick job is an ordinary job with `job.quick` set to the tool (`floor`, `tilt`, `small`, `tmin`; `''` for a full
+  job). Saving, revisions, the audit trail, job files and the report frame all work as for any job.
+- **No Complete lock.** Marking a quick job Complete still keeps its report as an *Issued* revision, but the job stays
+  editable, the header shows no *Locked* / *Reopen*, and the Report screen shows the current report.
+- The header and the Dashboard card show **Quick · tool**; **All jobs / Full / Quick** above the board filters by kind.
+- **Tank setup → Convert to full job** clears the flag and keeps everything entered; the job then locks when Complete.
+
+Data: `job.quick` (schema 9, job step 8 → 9 sets nothing: existing jobs are full jobs). `js/quick.js` holds the tools
+and the job they make, `js/views/quick.js` the tiles, the form and the Tank setup card. `tests/quick.test.mjs` and the
+browser check "quick start" cover them. Calculation and report golden files differ only in the schema number.
+
 ## Observation lists and ordering, roll-out and Shell UT fixes (v3.42.0)
 
 - **Observation text formatting**: bullets by default, numbered paragraphs, two levels of each (• / ◦ and 1. / 1.1).
@@ -1487,6 +1512,7 @@ every limit is editable.
 | `js/sources.js` | Sources of design data (schema 5) |
 | `js/views/r2fields.js` | Entry cards for the schema 5 fields and their list handlers |
 | `js/small.js` | Small tank report template: checklist items, defaults, suggestion (schema 6) |
+| `js/quick.js`, `js/views/quick.js` | Quick start jobs (schema 9): the four tools, the job each makes, the Dashboard tiles and start form, Convert to full job |
 | `js/views/small.js` | Small tank checklist screen and the Report card on Tank setup |
 | `js/report/small.js` | The small tank report: chapters in the template order (S3) |
 | `js/floorut.js` | Floor UT survey (schema 7): areas, critical zone and lower shell scans, five readings per plate; the readings as locations for the API 653 evaluation |

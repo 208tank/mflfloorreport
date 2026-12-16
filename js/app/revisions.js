@@ -62,7 +62,8 @@ export function stageRevision(job, from, to, note = '') {
 }
 
 /** A Complete job is locked (data integrity stage 8): its inputs are read-only until it is reopened with a reason. */
-export const isLocked = (job) => job?.status?.stage === 'complete';
+/** A Complete job is read-only, except a quick start job (v3.43): it keeps its issued report but is never locked. */
+export const isLocked = (job) => job?.status?.stage === 'complete' && !job.quick;
 
 /** Remove a job's revisions beyond what is kept (prune.js), then the photos in its bin that no remaining revision
  *  shows. Resolves { revisions, photos } removed. */
