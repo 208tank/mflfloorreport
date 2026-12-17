@@ -24,6 +24,14 @@ function storedLayout() {
 }
 async function saveOpts() { await db.setMeta('report:opts', S.reportOpts).catch(() => {}); }
 
+/** v3.52: where the floor indication list prints (every report with a floor drawing sheet). */
+function indOptsHTML() {
+  const o = S.reportOpts;
+  return `<h4>Indication list</h4>
+    <label class="chk sm" title="Up to 22 indications are listed on the floor drawing; more go to a table after it"><input type="checkbox" data-act="ropt" data-k="indSep" ${o.indSep ? 'checked' : ''}><span>Separate indication table (none on the drawing)</span></label>
+    <label class="fld"><span class="lbl">Separate table lists</span><select data-act="rindrows"><option value="all" ${o.indRows !== 'key' ? 'selected' : ''}>All indications</option><option value="key" ${o.indRows === 'key' ? 'selected' : ''}>Proven-up and governing only</option></select></label>
+    <p class="muted small">Up to 22 indications are listed on the floor drawing; with more, or with the separate table, they print in a table after it. Locations used in the MRT calculation are marked.</p>`;
+}
 function sectionsPanel() {
   if (S.job?.quick === 'tilt') return '<p class="muted small rsec-note">The tilt and settlement evaluation sheet: results, then the calculation (inputs, assumptions, references, working and result). It has no optional sections.</p>';
   if (S.job?.quick === 'tmin') return '<p class="muted small rsec-note">The t-min and remaining life calculation sheet: results, then the calculation (inputs, assumptions, references, working and result). It has no optional sections.</p>';
@@ -33,7 +41,7 @@ function sectionsPanel() {
     <details class="rsec" ${S.reportSecOpen ? 'open' : ''}><summary data-act="rsec-toggle">Drawing and layers</summary><div class="rsec-cols">
     <div><h4>Drawing</h4><label class="fld"><span class="lbl">Drawing page</span><select data-act="rdraw"><option value="landscape" ${L.drawOrient === 'landscape' ? 'selected' : ''}>Landscape</option><option value="portrait" ${L.drawOrient === 'portrait' ? 'selected' : ''}>Portrait</option></select></label>
       <label class="fld"><span class="lbl">Drawing on</span><select data-act="rpaper"><option value="report" ${L.drawPaper === 'report' ? 'selected' : ''}>Report paper (${S.company.pageSize === 'a4' ? 'A4' : 'Letter'})</option><option value="tabloid" ${L.drawPaper === 'tabloid' ? 'selected' : ''}>11 × 17 in (Tabloid / Ledger)</option></select></label></div>
-    <div><h4>Floor plan layers</h4>${REPORT_MAP_LAYERS.map(([k, l]) => `<label class="chk sm"><input type="checkbox" data-act="ropt" data-k="${k}" ${S.reportOpts[k] !== false ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div></details>`;
+    <div><h4>Floor plan layers</h4>${REPORT_MAP_LAYERS.map(([k, l]) => `<label class="chk sm"><input type="checkbox" data-act="ropt" data-k="${k}" ${S.reportOpts[k] !== false ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div><div>${indOptsHTML()}</div></div></details>`;
   }
   const row = (it, list, i, n, mark = '') => `<li>${list ? `<span class="rsec-no">${mark}</span>` : ''}<label class="chk sm"><input type="checkbox" data-act="rsec" data-id="${it.id}" ${it.on ? 'checked' : ''}><span>${h(it.title)}</span></label>${list ? `<span class="rsec-mv"><button type="button" class="btn sm ghost" data-act="rsec-up" data-list="${list}" data-id="${it.id}" ${i === 0 ? 'disabled' : ''} aria-label="Move ${h(it.title)} up">↑</button><button type="button" class="btn sm ghost" data-act="rsec-down" data-list="${list}" data-id="${it.id}" ${i === n - 1 ? 'disabled' : ''} aria-label="Move ${h(it.title)} down">↓</button></span>` : ''}</li>`;
   return `<details class="rsec" ${S.reportSecOpen ? 'open' : ''}><summary data-act="rsec-toggle">Report sections and layout</summary><div class="rsec-cols">
@@ -45,6 +53,7 @@ function sectionsPanel() {
     <div>${isSmall(S.job) ? `<h4>Appendices (as needed)</h4><ul>${SMALL_APPENDICES.map(([k, t]) => `<li><label class="chk sm"><input type="checkbox" data-act="rsec" data-id="small-${k}" ${(S.reportOpts.layout?.off || []).includes('small-' + k) ? '' : 'checked'}><span>${h(t)}</span></label></li>`).join('')}</ul>` : `<h4>Appendices</h4><ul class="rsec-list">${L.appendices.map((x, i, a) => row(x, 'appOrder', i, a.length, String.fromCharCode(65 + i) + '.')).join('')}</ul>`}
       <h4>Content</h4>${[['photos', 'Photos'], ['indSize', 'Indication sizes'], ['provenOnly', 'Hide false calls']].map(([k, l]) => `<label class="chk sm"><input type="checkbox" data-act="ropt" data-k="${k}" ${S.reportOpts[k] ? 'checked' : ''}><span>${l}</span></label>`).join('')}
       <h4>Floor plan layers</h4>${REPORT_MAP_LAYERS.map(([k, l]) => `<label class="chk sm"><input type="checkbox" data-act="ropt" data-k="${k}" ${S.reportOpts[k] !== false ? 'checked' : ''}><span>${l}</span></label>`).join('')}
+      ${indOptsHTML()}
       <p><button type="button" class="btn sm ghost" data-act="rsec-reset">Default layout</button></p></div>
   </div><p class="muted small">Chapters and appendices are numbered in the order shown; those without content for this job are left out. Contents lists section, table and figure numbers; the browser adds page numbers to each page.</p></details>`;
 }
@@ -131,4 +140,5 @@ onChange([
   { order: 365, when: (el, act) => act === 'rsec', run: async (el) => relayout((L) => { L.off = L.off.filter((x) => x !== el.dataset.id); if (!el.checked) L.off.push(el.dataset.id); }) },
   { order: 366, when: (el, act) => act === 'rdraw', run: async (el) => relayout((L) => { L.drawOrient = el.value; }) },
   { order: 367, when: (el, act) => act === 'rpaper', run: async (el) => relayout((L) => { L.drawPaper = el.value; }) },
+  { order: 368, when: (el, act) => act === 'rindrows', run: async (el) => { S.reportOpts.indRows = el.value; await saveOpts(); afterReport(); } },
 ]);

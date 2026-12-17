@@ -7,6 +7,35 @@ drawing, the API 653 bottom minimum remaining thickness (MRT) calculation, and a
 Plain HTML, CSS and JavaScript modules. No build step, no server, no external libraries — it runs
 from GitHub Pages and keeps working with no connection once opened.
 
+## Floor indication list — on the drawing up to 22, else a separate table with the MRT locations marked (v3.52.0)
+
+The same rule in all three reports with a floor drawing sheet (full, small tank, Floor map DWG; `js/report/indlist.js`):
+
+- **Up to 22 indications** are listed in the drawing sheet's side panel (No., X, Y, TS/BS, T-act). The full report's floor
+  plan sheet gains this list (it had none).
+- **More than 22**, or the report option **Separate indication table** (`reportOpts.indSep`): no list on the sheet (its
+  notes say where the list is) and a table **straight after the drawing sheet** — No., plate, X, Y, angle from 0°, MFL %,
+  side, UT min, VT pit, T-act and its basis, repair (patch ID), *Used in MRT*. In the full report the table is printed
+  only then (its detail is also in the floor indication register appendix); the small tank and Floor DWG reports always
+  print it after the sheet (it is their only full table — it used to come before the sheet).
+- **Used in the MRT calculation** (reports with the API 653 evaluation): bold rows with *RT* / *RT-A* / *RT-CZ* (the
+  location that sets RT for the bottom, annular or critical zone area), *StPᵣ* and *UPᵣ* (the locations that set the
+  rates); repaired rows shaded, locations left below MRT flagged; a key under the table, plus notes when RT or a rate
+  comes from a floor UT reading, the plate thickness, the MFL threshold or an entered value. ◆ on the side-panel list
+  and a diamond around the indication on the drawing; a legend item. Every marker is read from `api653`'s result
+  (`stSrc`, `upSrc`) and trace (`trace.regions`), never worked out again.
+- **Separate table lists** (`reportOpts.indRows`): *All indications* (default) or *Proven-up and governing only*
+  (proven up, used in the calculation, repaired or below MRT; the complete list prints in the indication register —
+  the full report's appendix, or a register table in the small tank and Floor DWG reports). Always the user's choice.
+- Also: the patch plate table's tombstone angle is measured from 0° (it was the drawing angle since v3.51).
+
+Golden report files changed only by additions (side-panel list, markers, legend item, table styles; the content diff
+finds everything that was there). Checks: `tests/indlist.test.mjs` (on all seven fixtures every marked location is the one
+the calculation used — RT equals the area RT, StPᵣ / UPᵣ the rate sources; the sheet list up to 22; the separate table by
+option and past 22, after the sheet, row classes from the calculation; *proven-up and governing only*); browser check
+"indication list"; print audit of a 314-indication job (full report +7 pages for the table, no new short pages or
+orphans; Floor DWG 12 pages).
+
 ## 0° at — turn the degree ring on the Floor map (v3.51.0)
 
 The Floor map toolbar has **0° at** next to Set datum: a slider (0–359.5°, 0.5° steps), a number box and −15 / −5 / −1 /

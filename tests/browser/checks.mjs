@@ -1933,6 +1933,27 @@ export default {
     await page.context().close();
   },
 
+  async 'indication list: on the floor sheet up to 22, a separate table by option, proven-up and governing only'({ browser, url, appPage }) {
+    const page = await appPage(browser, url);
+    await page.evaluate(() => window.tfi.go('report')); await page.waitForSelector('.report .floormap');
+    assert.ok(await page.$('.report .dwg-side .sm-ind'), 'the demo tank lists its indications on the sheet');
+    assert.ok(await page.$('.report .floormap .govmark'), 'governing indications are marked on the drawing');
+    assert.equal(await page.$('.report .ind-tbl'), null);
+    await page.click('summary[data-act="rsec-toggle"]');
+    await page.check('[data-act="ropt"][data-k="indSep"]');
+    await page.waitForSelector('.report .ind-tbl');
+    assert.equal(await page.$('.report .dwg-side .sm-ind'), null, 'no list on the sheet');
+    const all = await page.$$eval('.report .ind-tbl tbody tr', (r) => r.length);
+    await page.selectOption('select[data-act="rindrows"]', 'key');
+    await page.waitForFunction((n) => document.querySelectorAll('.report .ind-tbl')[0]?.querySelectorAll('tbody tr').length < n, all);
+    assert.ok(await page.$('.report .ind-tbl tr.gov'), 'governing rows are bold');
+    assert.equal(await page.evaluate(() => window.__app.reportOpts?.indRows ?? null) ?? 'key', 'key');
+    await page.selectOption('select[data-act="rindrows"]', 'all'); await page.uncheck('[data-act="ropt"][data-k="indSep"]');
+    await page.waitForSelector('.report .dwg-side .sm-ind');
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  },
+
   async '0° at: the Floor map slider turns the degree ring and the nozzles; plates and indications stay put; nozzles can keep their place'({ browser, url, appPage }) {
     const page = await appPage(browser, url);
     const pos = () => page.evaluate(async () => { const { itemFloor } = await import('./js/geometry.js'); return window.tfi.job().indications.map((i) => itemFloor(window.__app.layout, i)); });

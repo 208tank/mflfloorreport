@@ -124,12 +124,14 @@ test('S4: MFL appendix — the floor drawing sheet with the indication list (No,
   const j = small(), html = build(j);
   const a = html.indexOf('id="app-mfl"'), sheet = html.slice(html.indexOf('class="rp-draw dwg', a));
   assert.match(sheet, /<div class="dwg-bh">Indications<\/div><table class="dwg-kv sm-ind"><tr><th>No\.<\/th><th>X<\/th><th>Y<\/th><th>TS\/BS<\/th><th>T-act<\/th><\/tr>/);
-  assert.match(sheet, /<td>003<\/td><td>[\d.]+<\/td><td>[\d.]+<\/td><td>BS<\/td><td>0\.080<\/td>/);
+  assert.match(sheet, /<td>003( ◆)?<\/td><td>[\d.]+<\/td><td>[\d.]+<\/td><td>BS<\/td><td>0\.080<\/td>/);
   assert.match(sheet, /Floor internal — MFL indications and UT prove-up/);
-  // many indications: the list stays in the table before the sheet, not on the sheet
+  // many indications (v3.52): no list on the sheet; the separate table follows the sheet
   const k = small(); for (let i = 0; i < 30; i++) k.indications.push({ ...k.indications[0], id: 'x' + i, no: String(100 + i) });
   const h2 = build(k), s2 = h2.slice(h2.indexOf('class="rp-draw dwg', h2.indexOf('id="app-mfl"')));
-  assert.doesNotMatch(s2, /sm-ind/);
+  assert.doesNotMatch(s2.slice(0, s2.indexOf('</aside>')), /sm-ind/);
+  assert.match(s2, /The \d+ indications are listed in the table after this drawing/);
+  assert.ok(s2.indexOf('class="grid small ind-tbl"') > s2.indexOf('</aside>'), 'the table comes after the sheet');
 });
 
 test('S4: calculation appendix shows the working with the calculation’s values', () => {

@@ -6,10 +6,11 @@
 // evaluation: no repairs are listed, drawn or in the legend. Values come from calc.js api653 (hand-checked in R5).
 // Clause numbers only.
 import { assembleReport, layoutOf, numbering, sheetHTML } from './frame.js';
+import { governingIds, indTableHTML, IND_CSS, listOnSheet, sheetNote, sideListHTML } from './indlist.js';
 import { calcFloor } from './calcapp.js';
 import { floorParts } from './floor.js';
 import { SMALL_CSS } from './small.js';
-import { patchList } from '../patches.js';
+import { patchList, patchOf } from '../patches.js';
 import { hasFloorUT } from '../floorut.js';
 import { personName } from '../personnel.js';
 import { CORRECTIONS } from '../calc.js';
@@ -42,27 +43,21 @@ export function buildFloorDwgReport(job, layout, calc, company, photos, opts = {
       ${c4([['Tank', h(I.tankId)], ['API 653 inspector', h(insp)]])}${c4([['Diameter', big(T.diameter)], ['Bottom nominal t', `${t(T.tBottom)} ${U.t}`]])}
       ${c4([['Plates', `${plates}${layout.Ri < layout.R ? ` (annular ring ${t(T.tAnnular)} ${U.t})` : ''}`], ['MFL coverage', `${cov('scanned')} scanned, ${cov('partial')} partial, ${cov('not')} not scanned`]])}
       ${c4([['MFL indications', `${inds.length} — ${proven} proven up as corrosion, ${inds.length - proven - pending} not corrosion / other, ${pending} pending`], ['Evaluation', mrt ? 'API 653 §4.4.5 (section 2)' : 'Not included: indications and prove-up only']])}</tbody></table>`;
-    const body = indTbl() + (mrt ? '' : signHTML()); // numbered before the sheet, in reading order
-    const list = inds.map((i) => { const a = per.get(i.id) || {}; return `<tr><td>${h(i.no)}</td><td>${fmt(i.x, 'small', job, false)}</td><td>${fmt(i.y, 'small', job, false)}</td><td>${SIDE(i)}</td><td>${t(a.rem)}</td></tr>`; }).join('');
-    const onSheet = inds.length && inds.length <= 22;
+    const utPart = hasFloorUT(job) ? floorParts({ job, layout, calc, N, patches }).ut() : '';
+    const body = utPart ? N.sub('Floor UT survey') + utPart : ''; // v3.52: the indication table follows the drawing sheet
+    const onSheet = listOnSheet(inds, opts);
     const sheet = X.floorMap ? sheetHTML(N, SI, { cls: drawCls, section: 'Floor plan', figure: 'Floor plan — MFL indications and UT prove-up', view: 'Floor plan — viewed from above', scale: 'As shown by the scale bar',
-      drawing: X.floorMap(mrt ? {} : { showPatches: false, showRepairs: false }), wrap: 'map-wrap',
+      drawing: X.floorMap(mrt ? { govIds: new Set(governingIds(calc)) } : { showPatches: false, showRepairs: false }), wrap: 'map-wrap',
       data: [['Diameter', big(T.diameter)], ['Bottom nominal t', `${t(T.tBottom)} ${U.t}`], ['Plates', String(plates)], ['MFL indications', String(inds.length)], ...(mrt ? [['Patch plates', String(patches.length)]] : [])],
-      blocks: onSheet ? [['Indications', `<table class="dwg-kv sm-ind"><tr><th>No.</th><th>X</th><th>Y</th><th>TS/BS</th><th>T-act</th></tr>${list}</table>`]] : [],
-      legend: X.legendHTML ? X.legendHTML({ repairs: mrt }) : '',
-      notes: [`X / Y in ${U.t} from each plate's datum corner. TS = top side (product side); BS = bottom side (soil side). T-act = remaining thickness from the prove-up.`, `0° ${h(I.zeroRef || '')}; angles clockwise.`, ...(onSheet || !inds.length ? [] : ['The indication list is in section 1.'])] }) : '';
-    return `<section>${head}${body}${mrt ? '' : `<footer class="rp-foot">${footText()}</footer>`}</section>${sheet}`;
+      blocks: onSheet ? [['Indications', sideListHTML({ job, calc, inds, mrt })]] : [],
+      legend: X.legendHTML ? X.legendHTML({ repairs: mrt, gov: mrt }) : '',
+      notes: [`X / Y in ${U.t} from each plate's datum corner. TS = top side (product side); BS = bottom side (soil side). T-act = remaining thickness from the prove-up.`, `0° ${h(I.zeroRef || '')}; angles clockwise.`, ...sheetNote(inds, opts, mrt)] }) : '';
+    const tbl = inds.length ? indTableHTML({ job, calc, inds, N, mrt, rows: mrt && opts.indRows === 'key' ? 'key' : 'all', patchOf: (id) => patchOf(patches, id), U, head: N.sub('MFL indications') })
+      : `<section>${N.sub('MFL indications')}<p class="sm-n">No MFL indications recorded.</p></section>`;
+    const tail = mrt ? '' : `<section>${signHTML()}<footer class="rp-foot">${footText()}</footer></section>`;
+    return `<section>${head}${body}</section>${sheet}${tbl}${tail}`;
   };
 
-  /* ---- the indication table (chapter 1, before the drawing sheet) ---- */
-  const indTbl = () => {
-    const utPart = hasFloorUT(job) ? floorParts({ job, layout, calc, N, patches }).ut() : '';
-    if (!inds.length && !utPart) return `${N.sub('MFL indications')}<p class="sm-n">No MFL indications recorded.</p>`;
-    const tbl = inds.length ? `${N.sub('MFL indications')}${N.table('MFL indications and UT / VT prove-up')}<table class="grid small"><thead><tr><th>No.</th><th>Plate</th><th class="n">X</th><th class="n">Y</th><th class="n">MFL %</th><th>TS / BS</th><th class="n">UT min (${U.t})</th><th class="n">VT pit (${U.t})</th><th class="n">T-act (${U.t})</th>${mrt ? '<th>Repair</th>' : ''}<th>Remarks</th></tr></thead><tbody>
-      ${inds.map((i) => { const a = per.get(i.id) || {}; return `<tr data-k="ind-${h(i.no)}" class="${mrt && a.repair ? 'is-rep' : ''}"><td>${h(i.no)}</td><td>${h(a.plate?.label ?? i.plate ?? '?')}</td><td class="n">${fmt(i.x, 'small', job, false)}</td><td class="n">${fmt(i.y, 'small', job, false)}</td><td class="n">${i.mflPct ?? '—'}</td><td>${SIDE(i)}</td><td class="n">${t(i.utMin)}</td><td class="n">${t(i.vtDepth)}</td><td class="n" data-c="rem">${t(a.rem)}</td>${mrt ? `<td>${a.repair ? 'Yes' : a.status === 'below MRT' ? '<b>Below limit</b>' : ''}</td>` : ''}<td>${h(i.notes || i.remarks || '')}</td></tr>`; }).join('')}</tbody></table>
-      <p class="sm-n">X / Y from each plate's datum corner. T-act is the UT minimum, else nominal less the VT pit depth${inds.some((i) => i.utMin == null && i.vtDepth == null && i.mflPct != null) ? ', else the MFL estimate (shown for indications not yet proven up)' : ''}.</p>` : '';
-    return `${tbl}${utPart ? N.sub('Floor UT survey') + utPart : ''}`;
-  };
 
   /* ---- 3 API 653 floor evaluation (only when ticked) ---- */
   const evalCh = () => {
@@ -72,7 +67,8 @@ export function buildFloorDwgReport(job, layout, calc, company, photos, opts = {
       ${calc.regions.map((r) => `<tr data-k="area-${r.name}"><td>${h(r.label)}</td><td class="n">${t(r.RT)}</td><td class="n" data-c="mrt">${t(r.MRT)}</td><td class="n">${t(r.limit)}</td><td class="n">${r.OrMax == null ? '—' : r.OrMax === Infinity ? 'no loss' : Math.max(0, Math.round(r.OrMax * 10) / 10)}</td><td>${st(r)}</td></tr>`).join('')}</tbody></table>
       <p class="sm-n">Oᵣ = ${calc.C?.Or ?? job.calc?.Or} years to the next internal inspection. Locations below the limit are repaired until every area meets it (the repairs below).</p>`;
     const rep = patches.length ? `${N.sub('Repairs')}${N.table('Patch plates')}<table class="grid small"><thead><tr><th>Patch</th><th>Indications</th><th class="n">Size (${U.t})</th><th class="n">Thickness (${U.t})</th></tr></thead><tbody>${patches.map((p) => `<tr><td>${h(p.id || p.label || '')}</td><td>${h((p.inds || []).map((x) => x.no ?? x).join(', '))}</td><td class="n">${fmt(p.L, 'small', job, false)} × ${fmt(p.W, 'small', job, false)}</td><td class="n">${t(p.t)}</td></tr>`).join('')}</tbody></table>` : `${N.sub('Repairs')}<p class="sm-n">No repairs needed at Oᵣ = ${calc.C?.Or ?? job.calc?.Or} years.</p>`;
-    return `<section>${areas}${rep}${N.sub('Calculation — API 653 §4.4.5')}${calcFloor({ job, layout, calc, N })}${signHTML()}</section>`;
+    const reg = opts.indRows === 'key' && inds.length ? indTableHTML({ job, calc, inds, N, mrt, rows: 'all', title: 'Indication register — all MFL indications', patchOf: (id) => patchOf(patches, id), U, head: N.sub('Indication register') }) : '';
+    return `<section>${areas}${rep}${N.sub('Calculation — API 653 §4.4.5')}${calcFloor({ job, layout, calc, N })}${signHTML()}</section>${reg}`;
   };
 
   const signHTML = () => {
@@ -83,7 +79,7 @@ export function buildFloorDwgReport(job, layout, calc, company, photos, opts = {
 
   const chapters = [{ id: 'plan', title: 'Floor inspection', on: true }, ...(mrt ? [{ id: 'eval', title: 'API 653 floor evaluation', on: true }] : [])];
   const LY = { ...base, front: base.front.map((f) => ({ ...f, on: false })), chapters, appendices: [] };
-  return assembleReport({ job, company, opts, layout: LY, N, chapterBody: { plan: planCh, eval: evalCh }, appendixBody: {}, extraCSS: SMALL_CSS + DWG_CSS, cls: 'rp-small rp-tmin', tocLists: false,
+  return assembleReport({ job, company, opts, layout: LY, N, chapterBody: { plan: planCh, eval: evalCh }, appendixBody: {}, extraCSS: SMALL_CSS + DWG_CSS + IND_CSS, cls: 'rp-small rp-tmin', tocLists: false,
     cover: { title: FLOOR_DWG_TITLE, sub: mrt ? 'MFL scan, UT / VT prove-up and API 653 §4.4.5 evaluation' : 'MFL scan and UT / VT prove-up' },
 footer: mrt ? `<footer class="rp-foot">${footText()}</footer>` : '' });
 }

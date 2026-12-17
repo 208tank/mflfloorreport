@@ -18,7 +18,8 @@ import { ROLE_LABEL, certState } from '../personnel.js';
 import { fmt, fmtRate, unitLabel } from '../units.js';
 import { esc as h } from '../util.js';
 import { CORRECTIONS } from '../calc.js';
-import { patchList } from '../patches.js';
+import { patchList, patchOf } from '../patches.js';
+import { governingIds, indTableHTML, IND_CSS, listOnSheet, sheetNote, sideListHTML } from './indlist.js';
 import { floorParts } from './floor.js';
 import { hasFloorUT } from '../floorut.js';
 import { fmtHTML, hasFormat } from '../textfmt.js';
@@ -234,18 +235,18 @@ export function buildSmallReport(job, layout, calc, company, photos, opts = {}, 
   const mflApp = () => {
     const utPart = hasFloorUT(job) ? floorParts({ job, layout, calc, N, patches: [] }).ut() : ''; // schema 7: floor UT survey
     if ((!inds.length && !utPart) || !X.floorMap) return '';
-    const per = calc.per, side = (i) => ({ ps: 'TS', ss: 'BS', both: 'TS + BS' })[i.result] || (i.result === 'nri' ? 'NRI' : i.result === 'pending' || !i.result ? 'Pending' : 'Other');
-    const list = inds.map((i) => { const a = per.get(i.id) || {}; return `<tr><td>${h(i.no)}</td><td>${fmt(i.x, 'small', job, false)}</td><td>${fmt(i.y, 'small', job, false)}</td><td>${side(i)}</td><td>${t(a.rem)}</td></tr>`; }).join('');
-    const listTbl = `<table class="dwg-kv sm-ind"><tr><th>No.</th><th>X</th><th>Y</th><th>TS/BS</th><th>T-act</th></tr>${list}</table>`;
-    const onSheet = inds.length <= 22, patches = patchList(job, layout, calc);
-    const full = `<section>${N.table('MFL indications and UT prove-up')}<table class="grid small"><thead><tr><th>No.</th><th>Plate</th><th class="n">X</th><th class="n">Y</th><th class="n">MFL %</th><th>TS / BS</th><th class="n">UT min</th><th class="n">VT pit</th><th class="n">T-act</th><th>Repair</th></tr></thead><tbody>${inds.map((i) => { const a = per.get(i.id) || {}; return `<tr class="${a.repair ? 'is-rep' : ''}"><td>${h(i.no)}</td><td>${h(a.plate?.label ?? '?')}</td><td class="n">${fmt(i.x, 'small', job, false)}</td><td class="n">${fmt(i.y, 'small', job, false)}</td><td class="n">${i.mflPct ?? '—'}</td><td>${side(i)}</td><td class="n">${t(i.utMin)}</td><td class="n">${t(i.vtDepth)}</td><td class="n">${t(a.rem)}</td><td>${a.repair ? 'Yes' : a.status === 'below MRT' ? '<b>Below limit</b>' : ''}</td></tr>`; }).join('')}</tbody></table><p class="note">Dimensions in ${U.t}. TS = top side (product side); BS = bottom side (soil side).</p></section>`;
+    // v3.52: up to 22 indications listed on the sheet (unless the separate table is chosen); the table follows the sheet
+    const onSheet = listOnSheet(inds, opts), patches = patchList(job, layout, calc);
     const sheet = sheetHTML(N, SI, { cls: drawCls, figure: 'Floor internal — MFL indications and UT prove-up', view: 'Floor plan — viewed from above', scale: 'As shown by the scale bar',
-      drawing: X.floorMap(), wrap: 'map-wrap',
+      drawing: X.floorMap({ govIds: new Set(governingIds(calc)) }), wrap: 'map-wrap',
       data: [['Diameter', big(T.diameter)], ['Bottom nominal t', `${t(T.tBottom)} ${U.t}`], ['Plates', String(layout.plates.length)], ['MFL indications', String(inds.length)], ['Patch plates', String(patches.length)]],
-      blocks: onSheet ? [['Indications', listTbl]] : [],
-      legend: X.legendHTML ? X.legendHTML() : '',
-      notes: [`X / Y in ${U.t} from each plate's datum corner. TS = top side (product side); BS = bottom side (soil side). T-act = remaining thickness used in the evaluation.`, `0° ${h(I.zeroRef || '')}; angles clockwise.`, ...(onSheet ? [] : ['The indication list is tabulated before this sheet.'])] });
-    return (inds.length ? full : '') + (utPart ? `<section>${utPart}</section>` : '') + sheet;
+      blocks: onSheet ? [['Indications', sideListHTML({ job, calc, inds, mrt: true })]] : [],
+      legend: X.legendHTML ? X.legendHTML({ gov: true }) : '',
+      notes: [`X / Y in ${U.t} from each plate's datum corner. TS = top side (product side); BS = bottom side (soil side). T-act = remaining thickness used in the evaluation.`, `0° ${h(I.zeroRef || '')}; angles clockwise.`, ...sheetNote(inds, opts, true)] });
+    const key = opts.indRows === 'key' ? 'key' : 'all';
+    const tbl = inds.length ? indTableHTML({ job, calc, inds, N, mrt: true, rows: key, title: 'MFL indications and UT prove-up', patchOf: (id) => patchOf(patches, id), U }) : '';
+    const reg = key === 'key' && inds.length ? indTableHTML({ job, calc, inds, N, mrt: true, rows: 'all', title: 'Indication register — all MFL indications', patchOf: (id) => patchOf(patches, id), U }) : '';
+    return (utPart ? `<section>${utPart}</section>` : '') + sheet + tbl + reg;
   };
 
   const calcApp = () => {
@@ -272,7 +273,7 @@ export function buildSmallReport(job, layout, calc, company, photos, opts = {}, 
   // front matter: cover, then document control and contents together on one page; no value key (no marks in the body)
   const LY = { ...base, front: base.front.filter((f) => f.id !== 'key'), chapters: SMALL_CHAPTERS.map(([id, title]) => ({ id, title, on: true })), appendices: SMALL_APPENDICES.map(([id, title]) => ({ id, title, on: !(opts.layout?.off || []).includes('small-' + id) })) };
   const appendixBody = { photos: photosApp, ut: utApp, mfl: mflApp, calc: calcApp, calcfloor: floorCalcApp };
-  return assembleReport({ job, company, opts, layout: LY, N, chapterBody, appendixBody, extraCSS: SMALL_CSS, cls: 'rp-small', tocLists: false,
+  return assembleReport({ job, company, opts, layout: LY, N, chapterBody, appendixBody, extraCSS: SMALL_CSS + IND_CSS, cls: 'rp-small', tocLists: false,
     cover: { title: titleOf(job), sub: R.intervals.basis === '12r1' ? 'API 12R1 / API 653' : 'API 653' },
     footer: `<footer class="rp-foot">${job.rev ? `${h(I.tankId || '')} Rev ${job.rev} (${h(new Date(job.savedAt).toLocaleDateString())}). ` : ''}${h(company.footer || '')} Small tank report. Calculations per API 653 (§4.4.5 floor, §4.3.3 shell, §6.3 and §6.4 intervals) with corrections ${h(CORRECTIONS)}${S.basis.settle === '12r1' || S.basis.intervals === '12r1' ? '; API 12R1 values as entered by the inspector' : ''}; verify limits against the editions in force.</footer>` });
 }
