@@ -7,7 +7,7 @@
 // Text is written as HTML. [[view|Label]] becomes a button that opens that page when a job is open (plain bold text
 // otherwise). Keep sentences short and plain: this guide is shared with field crews.
 
-export const GUIDE_VERSION = '3.50.0';
+export const GUIDE_VERSION = '3.51.0';
 export const GUIDE_URL = 'https://208tank.github.io/mflfloorreport/';
 
 export const GUIDE = [
@@ -49,6 +49,7 @@ horizontal ones, numbered by row and plate (e.g. 5/2, 5/3 … to match the scann
 Keys: arrows nudge (Shift farther), R rotates, Delete removes, Ctrl+Z undoes. The panel shows how much of the floor is covered and any
 <b>gaps</b> (orange), <b>overlaps</b> (red) or near misses — get them to none before you place indications. Plates past the shell are cut to it.</li>
 <li><b>Datum corners</b>: every location is plate + X / Y from that plate's datum corner. Set the default corner in Tank setup; on the Floor map press <b>D</b> and click the corner the crew actually measured from on any plate that differs.</li>
+<li><b>Where 0° is</b>: 0° starts at the top of the floor drawing. If the scanned plate map doesn't put 0° (N, the manway…) at the top, press <b>0° at</b> on the [[map|Floor map]] toolbar and drag the slider (or type the angle, or use −15 … +15) until the 0° mark on the degree ring sits where 0° really is. Plates and indications stay where they are; the degree ring, nozzles, shell seams and the critical zone and lower shell scans turn with 0°, and every angle shown for a point on the floor (hover, indication θ, report, CSV) is measured from the new 0°. A red pointer marks 0° when it isn't at the top. If the job already has nozzles, choose <i>Keep their angles</i> (they turn with 0° — right when their angles were measured) or <i>Keep them where they are on the drawing</i> (their angles are renumbered — right when they were placed by clicking the map). <b>Put 0° at the top</b> resets it. <b>North arrow</b> (same panel): <i>None</i> (the default), <i>North follows 0°</i>, or <i>Set north separately</i> with its own slider (north's angle clockwise from 0°) — for when 0° is the manway but the client wants true north shown. The arrow is drawn in the top-left corner of the floor drawing and the report drawings; moving north never moves 0°. The settlement and roof plans keep 0° at the top.</li>
 <li>[[equip|Equipment]] and personnel: the MFL scanner, reference plate, UT gauge, probe and block with calibration dates, and the people with their certifications.</li>
 </ol>
 <p class="tip"><b>Tip:</b> spend the time here. A correct plate layout and datum corners mean every indication and UT reading lands in the right spot on the drawing.</p>` },

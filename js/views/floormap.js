@@ -10,7 +10,7 @@ import { checkStorage, commit, photoRoomOk } from '../app/persist.js';
 import { resizeImage } from '../app/images.js';
 import { nozzleWall, NZ_CONN, plateNominal, RESULT_SHORT, statusText, UT_CLOCK } from '../calc.js';
 import { db } from '../db.js';
-import { angleOf, datumName, itemFloor, orientName, plateAt, refCornerName, toLocal } from '../geometry.js';
+import { angleOf, tankAngle, zeroAt, northAt, datumName, itemFloor, orientName, plateAt, refCornerName, toLocal } from '../geometry.js';
 import { MAP_LAYERS, MapController, renderMapSVG } from '../map.js';
 import { nextNo, uid } from '../model.js';
 import { patchList, patchOf } from '../patches.js';
@@ -36,6 +36,7 @@ function viewMap() {
         <button class="btn sm${S.mode === 'utarea' ? ' on' : ''}" data-act="mode" data-mode="utarea" title="Click the map to add a UT area centred there (readings on Floor → UT readings)">+ UT area</button>
         <button class="btn sm${S.mode === 'layout' ? ' on' : ''}" data-act="fl-edit" title="Move, size and add plates: drag them on the map (switches the floor to the free layout)">Edit floor layout</button>
         <button class="btn sm${S.mode === 'datum' ? ' on' : ''}" data-act="mode" data-mode="datum" title="Click inside a plate, in the corner the X/Y was measured from (D)">Set datum <kbd>D</kbd></button>
+        ${zeroHTML()}
         <select id="ftType" class="sm" title="Feature type">${FT_TYPES.map(([k, v]) => `<option value="${k}" ${S.ftType === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
       </div>
       <div class="seg chips">${chips}</div>
@@ -55,6 +56,74 @@ function layersHTML() {
     <div class="layers-pop">${MAP_LAYERS.map(([k, l, hint]) => `<label class="chk sm"${hint ? ` title="${h(hint)}"` : ''}><input type="checkbox" data-act="toggle" data-k="${k}" ${layerOn(k) ? 'checked' : ''}><span>${h(l)}</span></label>`).join('')}
       <div class="layers-acts"><button class="btn sm" data-act="layers-all" data-v="1">Show all</button><button class="btn sm ghost" data-act="layers-all" data-v="0" title="Keep the plates, shell and indications only">Plates and indications only</button></div></div></details>`;
 }
+/* v3.51: the 0° position. A slider turns the degree ring; plates and indications stay where they are, and
+   everything located by a tank angle (nozzles, shell seams, critical zone and lower shell scans) turns with 0°. */
+const fz = (v) => String(Math.round(v * 10) / 10);
+const hasNozzleAngles = () => (S.job.nozzles || []).some((n) => n.angle !== null && n.angle !== '' && Number.isFinite(+n.angle));
+function zeroHTML() {
+  const z = zeroAt(S.job);
+  return `<details class="layers zeroctl" id="zeroCtl"><summary class="btn sm${z ? ' on' : ''}" id="zeroSum" title="Turn the degree ring so 0° sits where it really is on this floor">0° at <b id="zeroLbl">${fz(z)}°</b></summary>
+    <div class="layers-pop zero-pop">
+      <span class="small">Where 0° is, clockwise from the top of the drawing</span>
+      <input type="range" id="zeroSlider" min="0" max="359.5" step="0.5" value="${z}" aria-label="0° position, degrees clockwise from the top">
+      <div class="zero-row"><span class="zero-numw"><input id="zeroNum" inputmode="decimal" value="${fz(z)}" aria-label="0° position in degrees" autocomplete="off">°</span>
+        ${[-15, -5, -1, 1, 5, 15].map((d) => `<button class="btn sm" data-act="zero-step" data-d="${d}" title="Turn 0° ${Math.abs(d)}° ${d > 0 ? 'clockwise' : 'anticlockwise'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`).join('')}</div>
+      <div class="zero-nz"${hasNozzleAngles() ? '' : ' hidden'}><span class="small"><b>Nozzles</b> already on this job</span>
+        <label class="chk sm"><input type="radio" name="zeroNz" data-act="zero-nz" value="follow" ${S.zeroNz !== 'stay' ? 'checked' : ''}><span>Keep their angles — they turn with 0°</span></label>
+        <label class="chk sm"><input type="radio" name="zeroNz" data-act="zero-nz" value="stay" ${S.zeroNz === 'stay' ? 'checked' : ''}><span>Keep them where they are on the drawing — their angles are renumbered</span></label></div>
+      <div class="zero-north"><span class="small"><b>North arrow</b></span>
+        ${[['', 'None'], ['follow', 'North follows 0°'], ['set', 'Set north separately']].map(([v, l]) => `<label class="chk sm"><input type="radio" name="northMode" data-act="north-mode" value="${v}" ${(S.job.info.northMode || '') === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}
+        <div class="north-set"${S.job.info.northMode === 'set' ? '' : ' hidden'}><span class="small">North is at, clockwise from 0°</span>
+          <input type="range" id="northSlider" min="0" max="359.5" step="0.5" value="${northAt(S.job) ?? 0}" aria-label="North, degrees clockwise from 0°">
+          <div class="zero-row"><span class="zero-numw"><input id="northNum" inputmode="decimal" value="${fz(northAt(S.job) ?? 0)}" aria-label="North in degrees from 0°" autocomplete="off">°</span>
+            ${[-15, -5, -1, 1, 5, 15].map((d) => `<button class="btn sm" data-act="north-step" data-d="${d}" title="Turn north ${Math.abs(d)}° ${d > 0 ? 'clockwise' : 'anticlockwise'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`).join('')}</div></div>
+      </div>
+      <p class="muted small">Plates and indications stay where they are. The degree ring, nozzles, shell seams and the critical zone and lower shell scans are placed by angle from 0°.</p>
+      <div class="layers-acts"><button class="btn sm" data-act="zero-reset">Put 0° at the top</button></div>
+    </div></details>`;
+}
+let northRaf = 0;
+/** Set north's angle, clockwise from 0° (north arrow set separately). */
+function setNorth(v, done) {
+  if (lockedNow()) return;
+  v = Math.round(((((+v || 0) % 360) + 360) % 360) * 10) / 10; if (v >= 360) v = 0;
+  S.job.info.northMode = 'set'; S.job.info.northAt = v;
+  const num = $('#northNum'); if (num && document.activeElement !== num) num.value = fz(v);
+  const sl = $('#northSlider'); if (sl && document.activeElement !== sl) sl.value = v;
+  cancelAnimationFrame(northRaf);
+  if (done) { commit(); drawMap(); return; }
+  northRaf = requestAnimationFrame(() => { commit(); drawMap(); });
+}
+let zeroRaf = 0;
+/** Set where 0° sits (degrees clockwise from the top of the drawing). */
+export function setZero(v, done) {
+  if (lockedNow()) return;
+  v = Math.round(((((+v || 0) % 360) + 360) % 360) * 10) / 10; if (v >= 360) v = 0;
+  const old = zeroAt(S.job), d = v - old;
+  if (d) {
+    if (v) S.job.info.zeroAt = v; else delete S.job.info.zeroAt;
+    if (S.zeroNz === 'stay') for (const n of S.job.nozzles || []) {
+      if (n.angle === null || n.angle === '' || !Number.isFinite(+n.angle)) continue;
+      n.angle = Math.round(((((+n.angle - d) % 360) + 360) % 360) * 10) / 10 % 360;
+    }
+  }
+  const lbl = $('#zeroLbl'); if (lbl) lbl.textContent = fz(v) + '°';
+  $('#zeroSum')?.classList.toggle('on', !!v);
+  const num = $('#zeroNum'); if (num && document.activeElement !== num) num.value = fz(v);
+  const sl = $('#zeroSlider'); if (sl && document.activeElement !== sl) sl.value = v;
+  if (!d && !done) return;
+  cancelAnimationFrame(zeroRaf);
+  if (done) { commit(); drawMap(); if (S.selNozzle) renderSide(); return; }
+  zeroRaf = requestAnimationFrame(() => { commit(); drawMap(); });
+}
+document.addEventListener('input', (e) => { if (e.target.id === 'zeroSlider') setZero(e.target.value); else if (e.target.id === 'northSlider') setNorth(e.target.value); });
+document.addEventListener('change', (e) => {
+  if (e.target.id === 'zeroSlider') setZero(e.target.value, true);
+  else if (e.target.id === 'northSlider') setNorth(e.target.value, true);
+  else if (e.target.id === 'northNum') { const v = parseFloat(String(e.target.value).replace(',', '.')); if (Number.isFinite(v)) setNorth(v, true); else e.target.value = fz(northAt(S.job) ?? 0); }
+  else if (e.target.id === 'zeroNum') { const v = parseFloat(String(e.target.value).replace(',', '.')); if (Number.isFinite(v)) setZero(v, true); else e.target.value = fz(zeroAt(S.job)); }
+});
+
 function refreshLayers() {
   const off = MAP_LAYERS.filter(([k]) => !layerOn(k)).length, el = $('#layersOff'); if (el) el.textContent = off ? `· ${off} hidden` : '';
   for (const [k] of MAP_LAYERS) { const cb = $(`#mapLayers [data-k="${k}"]`); if (cb) cb.checked = layerOn(k); }
@@ -99,12 +168,12 @@ function roundLocal(v) { const st = S.job.units === 'metric' ? 5 : 6.35; return 
 function mapHover(fp) {
   const el = $('#hoverInfo'); if (!el) return;
   if (!fp) { el.textContent = 'Scroll to zoom · drag to pan'; return; }
-  if (S.mode === 'nozzle') { el.innerHTML = `Shell angle <b>${(Math.round(angleOf(fp.x, fp.y) * 2) / 2).toFixed(1)}°</b>`; return; }
+  if (S.mode === 'nozzle') { el.innerHTML = `Shell angle <b>${(Math.round(tankAngle(S.job, fp.x, fp.y) * 2) / 2 % 360).toFixed(1)}°</b>`; return; }
   const p = plateAt(S.layout, fp.x, fp.y);
   const r = Math.hypot(fp.x, fp.y);
   if (!p) { el.textContent = r > S.layout.R ? 'Outside shell' : 'No plate here'; return; }
   const { X, Y } = toLocal(S.layout, p, fp.x, fp.y);
-  el.innerHTML = `<b>${h(p.label)}</b> &nbsp;X ${fmt(X, 'small', S.job)} &nbsp;Y ${fmt(Y, 'small', S.job)} <span class="muted">&nbsp;·&nbsp; r ${fmt(r, 'big', S.job)} &nbsp;θ ${angleOf(fp.x, fp.y).toFixed(1)}° &nbsp;to shell ${S.layout.R - r > 914 ? fmt(S.layout.R - r, 'big', S.job) : fmt(S.layout.R - r, 'small', S.job)}</span>`;
+  el.innerHTML = `<b>${h(p.label)}</b> &nbsp;X ${fmt(X, 'small', S.job)} &nbsp;Y ${fmt(Y, 'small', S.job)} <span class="muted">&nbsp;·&nbsp; r ${fmt(r, 'big', S.job)} &nbsp;θ ${tankAngle(S.job, fp.x, fp.y).toFixed(1)}° &nbsp;to shell ${S.layout.R - r > 914 ? fmt(S.layout.R - r, 'big', S.job) : fmt(S.layout.R - r, 'small', S.job)}</span>`;
 }
 
 function mapClick(fp, hit) {
@@ -112,7 +181,7 @@ function mapClick(fp, hit) {
   if (S.mode === 'layout') return; // the free layout editor handles its own clicks (views/freelayout.js)
   const p = plateAt(S.layout, fp.x, fp.y);
   if (S.mode === 'nozzle') {
-    const ang = Math.round(angleOf(fp.x, fp.y) * 2) / 2 % 360;
+    const ang = Math.round(tankAngle(S.job, fp.x, fp.y) * 2) / 2 % 360;
     const nz = { id: uid(), mark: nextMark('Nozzle'), type: 'Nozzle', angle: ang, size: null, elev: null, service: '' };
     S.job.nozzles = S.job.nozzles || []; S.job.nozzles.push(nz);
     S.selNozzle = nz.id; S.sel = S.selPlate = S.selFeature = null;
@@ -283,7 +352,7 @@ function indEditor(ind, where) {
 function locInfo(a) {
   if (!a.plate) return '<span class="bad">Enter a valid plate label (see the Plates page) or pick on the map.</span>';
   if (!a.floor) return '';
-  return `From ${h(a.plate.label)} datum: ${h(datumName(a.plate))}<br>r ${fmt(a.r, 'big', S.job)} · θ ${angleOf(a.floor.x, a.floor.y).toFixed(1)}° · ${a.distShell > 914 ? fmt(a.distShell, 'big', S.job) : fmt(a.distShell, 'small', S.job)} from shell${a.critical ? ' <span class="chip cz">Critical zone</span>' : ''}${a.plate.kind === 'annular' ? ' · <span class="muted">annular: X along shell, Y in from shell</span>' : ''}`;
+  return `From ${h(a.plate.label)} datum: ${h(datumName(a.plate))}<br>r ${fmt(a.r, 'big', S.job)} · θ ${tankAngle(S.job, a.floor.x, a.floor.y).toFixed(1)}° · ${a.distShell > 914 ? fmt(a.distShell, 'big', S.job) : fmt(a.distShell, 'small', S.job)} from shell${a.critical ? ' <span class="chip cz">Critical zone</span>' : ''}${a.plate.kind === 'annular' ? ' · <span class="muted">annular: X along shell, Y in from shell</span>' : ''}`;
 }
 
 function summaryBox(a) {
@@ -471,6 +540,20 @@ defineView('map', viewMap, afterMap);
 Object.assign(redraw, { map: drawMap, side: renderSide, mapMode: setMode });
 
 onAction({
+  'zero-step': async (el) => { setZero(zeroAt(S.job) + +el.dataset.d, true); },
+  'zero-reset': async () => { setZero(0, true); },
+  'zero-nz': async (el) => { S.zeroNz = el.value; },
+  'north-mode': async (el) => {
+    if (lockedNow()) return;
+    const m = el.value;
+    if (m) S.job.info.northMode = m; else delete S.job.info.northMode;
+    if (m === 'set' && !Number.isFinite(+S.job.info.northAt)) S.job.info.northAt = 0;
+    if (m !== 'set') delete S.job.info.northAt;
+    const box = $('.north-set'); if (box) box.hidden = m !== 'set';
+    const v = northAt(S.job) ?? 0, sl = $('#northSlider'), num = $('#northNum'); if (sl) sl.value = v; if (num) num.value = fz(v);
+    commit(); drawMap();
+  },
+  'north-step': async (el) => { setNorth((northAt(S.job) ?? 0) + +el.dataset.d, true); },
   'layers-all': async (el) => {
     const all = el.dataset.v === '1';
     for (const [k] of MAP_LAYERS) S[k] = all || k === 'showInds';

@@ -13,7 +13,7 @@ import { designBasis, fillFromT } from './design.js';
 import { jointLabel, MAT_NOTES } from './tables.js';
 import { SECTIONS, findings, allDefs, STATUS_TEXT, PRIORITY_LABEL, CONDITIONS } from './sections.js';
 import { patchList, patchOf } from './patches.js';
-import { itemFloor, angleOf, refCornerName, datumName, orientName } from './geometry.js';
+import { itemFloor, tankAngle, refCornerName, datumName, orientName } from './geometry.js';
 import { inScope } from './registry.js';
 import { escText as h } from './util.js';
 import { assembleReport, layoutOf, legendList, numbering, sheetHTML, swatch } from './report/frame.js';
@@ -86,7 +86,7 @@ export function buildReport(job, layout, calc, company, photos, opts) {
     const fl = a.floor;
     return `<tr class="${a.repair ? 'is-rep' : ''}${a.status === 'below MRT' ? ' is-bad' : ''}">
       <td>${h(i.no)}</td><td>${h(a.plate?.label ?? '?')}</td><td class="n">${fmt(i.x, 'small', job, false)}</td><td class="n">${fmt(i.y, 'small', job, false)}</td>
-      <td class="n">${fl ? angleOf(fl.x, fl.y).toFixed(0) + '°' : '—'}</td>
+      <td class="n">${fl ? tankAngle(job, fl.x, fl.y).toFixed(0) + '°' : '—'}</td>
       <td class="n">${or(i.mflPct)}</td><td><span class="chip r-${i.result || 'pending'}">${RESULT_SHORT[i.result || 'pending']}</span>${a.critical ? ' <span class="chip cz">CZ</span>' : ''}</td>
       <td class="n">${fmt(i.utMin, 't', job, false)}</td><td class="n">${fmt(i.vtDepth, 't', job, false)}</td>
       <td class="n">${fmt(a.rem, 't', job, false)}${remMark(a)}</td>

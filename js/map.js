@@ -1,5 +1,5 @@
 // SVG floor map rendering and interaction.
-import { polar, datumPoint, datumAxes } from './geometry.js';
+import { polar, datumPoint, datumAxes, zeroAt, northAt } from './geometry.js';
 import { nozzleUT } from './calc.js';
 import { patchList, patchPath } from './patches.js';
 import { coursesWithElev, coursePlates } from './shell.js';
@@ -95,6 +95,7 @@ export function renderMapSVG(job, layout, opts = {}) {
   }
 
   // shell & critical zone
+  const Z = zeroAt(job); // v3.51: tank angle → drawing angle
   const czDist = +(job.calc?.czDist ?? 76.2);
   out.push(`<circle cx="0" cy="0" r="${f(R)}" class="shell" stroke-width="${f(s * 0.9)}"/>`);
   if (czDist > 0 && opts.showCZ !== false) out.push(`<circle cx="0" cy="0" r="${f(R - czDist)}" class="cz" stroke-width="${f(s * 0.25)}" stroke-dasharray="${f(s * 1.5)} ${f(s)}"/>`);
@@ -105,24 +106,41 @@ export function renderMapSVG(job, layout, opts = {}) {
     const seams = c1 ? coursePlates(job, c1, 0).seams : [];
     if (seams.length) {
       out.push(`<g class="shseams" stroke-width="${f(s * 0.5)}">`);
-      for (const a of seams) { const [x1, y1] = polar(R - s * 1.6, a), [x2, y2] = polar(R + s * 1.6, a); out.push(`<line x1="${f(x1)}" y1="${f(-y1)}" x2="${f(x2)}" y2="${f(-y2)}"><title>Shell seam ${(Math.round(a * 10) / 10) % 360}°</title></line>`); }
+      for (const a of seams) { const [x1, y1] = polar(R - s * 1.6, a + Z), [x2, y2] = polar(R + s * 1.6, a + Z); out.push(`<line x1="${f(x1)}" y1="${f(-y1)}" x2="${f(x2)}" y2="${f(-y2)}"><title>Shell seam ${(Math.round(a * 10) / 10) % 360}°</title></line>`); }
       out.push('</g>');
     }
   }
 
-  // degree ticks
+  // degree ticks (v3.51: turned so 0° sits at zeroAt)
   out.push('<g class="ticks">');
   for (let a = 0; a < 360; a += 10) {
     const big = a % 30 === 0;
-    const [x1, y1] = polar(R + s * 1.2, a), [x2, y2] = polar(R + s * (big ? 4.5 : 2.8), a);
+    const [x1, y1] = polar(R + s * 1.2, a + Z), [x2, y2] = polar(R + s * (big ? 4.5 : 2.8), a + Z);
     out.push(`<line x1="${f(x1)}" y1="${f(-y1)}" x2="${f(x2)}" y2="${f(-y2)}" stroke-width="${f(s * (big ? 0.45 : 0.25))}"/>`);
     if (big) {
-      const [tx, ty] = polar(R + s * (showNoz ? 13.5 : 9), a);
+      const [tx, ty] = polar(R + s * (showNoz ? 13.5 : 9), a + Z);
       const lab = a === 0 && job.info?.zeroRef ? `${a}° ${job.info.zeroRef}` : `${a}°`;
       out.push(`<text x="${f(tx)}" y="${f(-ty)}" font-size="${f(s * 3.6)}" text-anchor="middle" dominant-baseline="central" class="${a === 0 ? 'zero' : ''}">${esc(lab)}</text>`);
     }
   }
+  if (Z) { // 0° is turned away from the top: a pointer on the ring marks it
+    const P = (r, d) => polar(r, Z + d), q = [P(R + s * 0.6, 0), P(R + s * 6.5, -2.6 * s / R * 57.3), P(R + s * 6.5, 2.6 * s / R * 57.3)];
+    out.push(`<path class="zero-mark" d="M${q.map(([x, y]) => `${f(x)} ${f(-y)}`).join('L')}Z"><title>0° — turned ${f(Z)}° clockwise from the top of the drawing</title></path>`);
+  }
   out.push('</g>');
+
+  // north arrow (v3.51): in the top-left corner, pointing to north on the drawing
+  const nA = northAt(job);
+  if (nA !== null) {
+    const d = nA + Z, rr = s * 6, cx = -R - M + s * 10, cy = R + M - s * 10;
+    const P = (r, a) => { const [x, y] = polar(r, a); return [cx + x, cy + y]; };
+    const tip = P(rr, d), l = P(rr * 0.45, d + 150), rt = P(rr * 0.45, d - 150), tail = P(rr, d + 180), lab = P(rr + s * 3.2, d);
+    const pt = (q) => `${f(q[0])} ${f(-q[1])}`;
+    out.push(`<g class="north"><title>North ${f(nA)}° from 0°</title><circle cx="${f(cx)}" cy="${f(-cy)}" r="${f(rr)}" stroke-width="${f(s * 0.3)}"/>` +
+      `<line x1="${f(tail[0])}" y1="${f(-tail[1])}" x2="${f(tip[0])}" y2="${f(-tip[1])}" stroke-width="${f(s * 0.35)}"/>` +
+      `<path d="M${pt(tip)}L${pt(l)}L${f(cx)} ${f(-cy)}L${pt(rt)}Z"/>` +
+      `<text x="${f(lab[0])}" y="${f(-lab[1])}" font-size="${f(s * 3.6)}" text-anchor="middle" dominant-baseline="central">N</text></g>`);
+  }
 
   // plate labels
   if (opts.plateLabels !== false) {
@@ -142,7 +160,7 @@ export function renderMapSVG(job, layout, opts = {}) {
   if (showNoz) {
     out.push(`<g class="nozzles" stroke-width="${f(s * 0.35)}">`);
     for (const nz of job.nozzles) {
-      const a = +nz.angle; if (!Number.isFinite(a)) continue;
+      const a = +nz.angle + Z; if (!Number.isFinite(a)) continue;
       const big = /manway|door/i.test(nz.type || '');
       const sz = Math.max(+nz.size || 0, s * (big ? 2.6 : 1.6));
       const L1 = R + s * 0.4, L2 = R + s * (big ? 3.2 : 4.2);
@@ -259,7 +277,7 @@ function utOverlay(job, layout, ut, s) {
         `<text x="${f(q.floor.x)}" y="${f(-q.floor.y - Math.max(+a?.wid || 0, s * 2.2) / 2 - s * 0.8)}" font-size="${f(s * 1.9)}" text-anchor="middle" fill="${col}" font-weight="700">${esc(q.label)}</text></g>`);
     } else if (q.kind === 'cz') {
       const size = +job.floorUT?.cz?.size || 152.4;
-      o.push(`<g class="ut-cz">${rect(q.floor.x, q.floor.y, size, size, q.angle, col, 'uc', tip)}</g>`);
+      o.push(`<g class="ut-cz">${rect(q.floor.x, q.floor.y, size, size, q.angle + zeroAt(job), col, 'uc', tip)}</g>`);
     } else {
       o.push(`<circle class="ut-pt" cx="${f(q.floor.x)}" cy="${f(-q.floor.y)}" r="${f(s * 0.75)}" fill="${col}" stroke="#fff" stroke-width="${f(s * 0.15)}"><title>${esc(tip)}</title></circle>`);
     }
@@ -267,7 +285,7 @@ function utOverlay(job, layout, ut, s) {
   // lower shell scans: a short bar just outside the shell at the scan angle
   for (const x of ut.shell || []) {
     if (x.t === null) continue;
-    const [x1, y1] = polar(R + s * 0.9, x.angle), [x2, y2] = polar(R + s * 3, x.angle);
+    const [x1, y1] = polar(R + s * 0.9, x.angle + zeroAt(job)), [x2, y2] = polar(R + s * 3, x.angle + zeroAt(job));
     o.push(`<line class="ut-sh" x1="${f(x1)}" y1="${f(-y1)}" x2="${f(x2)}" y2="${f(-y2)}" stroke="${utCol(x.status)}" stroke-width="${f(s * 1.1)}"><title>${esc(`${x.no} lower shell ${x.angle}°: min ${T(x.t)}${x.status ? ' · ' + x.status : ''}`)}</title></line>`);
   }
   o.push('</g>');

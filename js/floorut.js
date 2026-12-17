@@ -2,7 +2,7 @@
 // the circumference (with optional lower shell scans at the same places) and five readings per plate.
 // No browser APIs: the calculation (calc.js), the screens, the report and the tests all use this module.
 // All lengths and thicknesses in mm.
-import { itemFloor, plateAt, polar } from './geometry.js';
+import { itemFloor, plateAt, polar, zeroAt } from './geometry.js';
 import { PT5, utPoints } from './roof.js';
 import { courseDesigns } from './design.js';
 
@@ -91,7 +91,7 @@ export function czOrphans(job) {
 /** Where a critical zone scan sits: the centre of a `size` square whose outer edge is at the shell. */
 export function czScanFloor(job, layout, angle) {
   const size = num(job.floorUT?.cz?.size) ?? 6 * IN, r = Math.max(0, layout.R - size / 2);
-  const [x, y] = polar(r, angle);
+  const [x, y] = polar(r, angle + zeroAt(job)); // v3.51: tank angle → drawing
   return { x, y, r };
 }
 

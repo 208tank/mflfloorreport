@@ -929,6 +929,17 @@ dialog.wide-dlg { max-width: 96vw; }
 .maptools details.layers > summary { list-style: none; cursor: pointer; }
 .maptools details.layers > summary::-webkit-details-marker { display: none; }
 .layers-pop { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; min-width: 230px; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 18px rgb(0 0 0 / .14); }
+.zero-pop { min-width: 340px; }
+.zero-pop input[type=range] { width: 100%; }
+.zero-row { display: flex; gap: 4px; align-items: center; }
+.zero-row .btn.sm { padding-left: 7px; padding-right: 7px; }
+.zero-numw { display: inline-flex; align-items: center; gap: 3px; margin-right: 6px; }
+.zero-numw #zeroNum { width: 56px; padding: 4px 6px; text-align: right; }
+.zero-nz { display: flex; flex-direction: column; gap: 3px; padding-top: 6px; border-top: 1px solid var(--line2); }
+svg .zero-mark { fill: #c0392b; stroke: none; }
+svg .north circle { fill: none; stroke: var(--ink2, #5b6470); } svg .north line { stroke: var(--ink, #1d232b); }
+svg .north path { fill: var(--ink, #1d232b); } svg .north text { fill: var(--ink, #1d232b); font-weight: 700; }
+.zero-north { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line2); }
 .layers-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line2); }
 
 /* ---------------------------------------------------------------- user guide */

@@ -9,6 +9,20 @@ const DEG = Math.PI / 180;
 
 export const angleOf = (x, y) => { let a = Math.atan2(x, y) / DEG; if (a < 0) a += 360; return a; };
 export const polar = (r, deg) => [r * Math.sin(deg * DEG), r * Math.cos(deg * DEG)];
+/** v3.51: where 0° sits on the floor drawing, degrees clockwise from the top (job.info.zeroAt; missing = 0).
+ *  Plates and indications are drawn in drawing coordinates and never move; anything located by a tank angle
+ *  (nozzles, shell seams, critical zone and lower shell scans) is drawn at tank angle + zeroAt. */
+export const zeroAt = (job) => { const z = Number(job?.info?.zeroAt); return Number.isFinite(z) ? ((z % 360) + 360) % 360 : 0; };
+/** v3.51: the north arrow. info.northMode '' (none, the default) | 'follow' (north is at 0°) | 'set' (north at
+ *  info.northAt, a tank angle clockwise from 0°). Returns north's tank angle, or null when no arrow is drawn. */
+export const northAt = (job) => {
+  const m = job?.info?.northMode;
+  if (m === 'follow') return 0;
+  if (m === 'set') { const v = Number(job.info.northAt); return Number.isFinite(v) ? ((v % 360) + 360) % 360 : 0; }
+  return null;
+};
+/** Tank angle (clockwise from 0°) of a floor point. */
+export const tankAngle = (job, x, y) => ((angleOf(x, y) - zeroAt(job)) % 360 + 360) % 360;
 
 export function polyArea(p) {
   let a = 0;

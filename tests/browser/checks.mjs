@@ -1933,6 +1933,59 @@ export default {
     await page.context().close();
   },
 
+  async '0° at: the Floor map slider turns the degree ring and the nozzles; plates and indications stay put; nozzles can keep their place'({ browser, url, appPage }) {
+    const page = await appPage(browser, url);
+    const pos = () => page.evaluate(async () => { const { itemFloor } = await import('./js/geometry.js'); return window.tfi.job().indications.map((i) => itemFloor(window.__app.layout, i)); });
+    const mh1 = () => page.evaluate(() => +window.tfi.job().nozzles.find((n) => n.mark === 'MH1').angle);
+    const zero = () => page.evaluate(() => window.tfi.job().info.zeroAt ?? 0);
+    await page.evaluate(() => window.tfi.go('map'));
+    await page.waitForSelector('#zeroCtl');
+    const before = await pos();
+    await page.click('#zeroSum');
+    await page.waitForSelector('#zeroSlider', { state: 'visible' });
+    assert.ok(await page.isVisible('.zero-nz'), 'the nozzle choice shows when the job has nozzles');
+    // drag the slider to 90°: input events while moving, change when let go
+    await page.$eval('#zeroSlider', (el) => { for (const v of [10, 45, 90]) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } el.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.waitForFunction(() => document.querySelector('#mapbox .zero-mark'));
+    assert.equal(await zero(), 90);
+    assert.equal(await page.textContent('#zeroLbl'), '90°');
+    assert.equal(await mh1(), 0, 'by default nozzles keep their angles');
+    const after = await pos();
+    before.forEach((b, i) => { if (b) assert.ok(Math.hypot(b.x - after[i].x, b.y - after[i].y) < 0.01, 'indication stays put'); });
+    // the 0° label is now at the right of the drawing
+    const lab = await page.$eval('#mapbox .ticks text.zero', (t) => [+t.getAttribute('x'), +t.getAttribute('y')]);
+    assert.ok(lab[0] > 0 && Math.abs(lab[1]) < 1);
+    // keep nozzles where they are: +15 renumbers MH1 to 345°
+    await page.check('input[name="zeroNz"][value="stay"]');
+    await page.click('[data-act="zero-step"][data-d="15"]');
+    assert.equal(await zero(), 105);
+    assert.equal(await mh1(), 345);
+    // typed value; then back to following, and 0° at the top
+    await page.check('input[name="zeroNz"][value="follow"]');
+    await page.fill('#zeroNum', '-30'); await page.press('#zeroNum', 'Enter');
+    assert.equal(await zero(), 330);
+    assert.equal(await mh1(), 345);
+    // north arrow: none, then follows 0°, then its own slider
+    assert.equal(await page.$('#mapbox .north'), null);
+    await page.check('input[name="northMode"][value="follow"]');
+    await page.waitForSelector('#mapbox .north');
+    assert.equal(await page.isVisible('#northSlider'), false);
+    await page.check('input[name="northMode"][value="set"]');
+    await page.waitForSelector('#northSlider', { state: 'visible' });
+    await page.$eval('#northSlider', (el) => { el.value = 45; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.click('[data-act="north-step"][data-d="5"]');
+    assert.deepEqual(await page.evaluate(() => [window.tfi.job().info.northMode, window.tfi.job().info.northAt]), ['set', 50]);
+    assert.equal(await zero(), 330, 'north does not move 0°');
+    await page.check('input[name="northMode"][value=""]');
+    await page.waitForFunction(() => !document.querySelector('#mapbox .north'));
+    assert.equal(await page.evaluate(() => 'northMode' in window.tfi.job().info), false);
+    await page.click('[data-act="zero-reset"]');
+    assert.equal(await page.evaluate(() => 'zeroAt' in window.tfi.job().info), false, 'back at the top leaves no setting behind');
+    assert.equal(await page.$('#mapbox .zero-mark'), null);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  },
+
   async 'free layout: the Floor map\'s Edit floor layout button switches a grid floor to the free layout and back out'({ browser, url, appPage }) {
     const page = await appPage(browser, url);
     const pos = () => page.evaluate(async () => { const { itemFloor } = await import('./js/geometry.js'); return window.tfi.job().indications.map((i) => itemFloor(window.__app.layout, i)); });

@@ -7,7 +7,7 @@
 //    their sides run radially and meet the shell-to-bottom joint at 90°, extending to the shell.
 //  - Patches in the critical zone are checked against the §9.11.1.2 requirements.
 // All lengths in mm, floor coordinates (x right, y up, angle clockwise from the top).
-import { itemFloor, angleOf } from './geometry.js';
+import { itemFloor, angleOf, zeroAt } from './geometry.js';
 import { coursePlates } from './shell.js';
 
 const IN = 25.4, DEG = Math.PI / 180;
@@ -174,10 +174,10 @@ function czChecks(job, layout, p, C, R, calc) {
   const tough = job.tank?.shellTough === 'known';
   if (tough) { /* not required (§9.11.1.2 j) */ }
   else if (p.kind === 'tomb' && job.shell?.courses?.length && +job.tank?.diameter > 0) {
-    const cp = coursePlates(job, job.shell.courses[0], 0);
+    const cp = coursePlates(job, job.shell.courses[0], 0), Z = zeroAt(job); // seams are tank angles, p.th a drawing angle
     const half = Math.asin(Math.min(1, p.W / 2 / R)) / DEG, sides = [p.th - half, p.th + half];
-    const dist = Math.min(...cp.seams.flatMap((s) => sides.map((a) => { let d = Math.abs(((a - s + 540) % 360) - 180); return (d * DEG) * R; })));
-    const inside = cp.seams.some((s) => { const d = ((s - p.th + 540) % 360) - 180; return Math.abs(d) < half; });
+    const dist = Math.min(...cp.seams.flatMap((s) => sides.map((a) => { let d = Math.abs(((a - s - Z + 540) % 360) - 180); return (d * DEG) * R; })));
+    const inside = cp.seams.some((s) => { const d = ((s + Z - p.th + 540) % 360) - 180; return Math.abs(d) < half; });
     const need = Math.max(CZ_SEAM, t1 ? 5 * t1 : 0);
     ck.push({ item: `Fillet welds at least the greater of 3 in or 5t from shell vertical seams${t1 ? ` (5t = ${inch(5 * t1)})` : ''} — shell of unknown toughness (§9.11.1.2 g)`, ok: !inside && dist >= need - 0.5, note: inside ? 'A shell vertical seam falls within the patch width' : `Nearest course 1 seam ${inch(dist)} from a patch side` });
   } else if (p.kind === 'tomb') ck.push({ item: 'Fillet welds at least 3 in (or 5t) from shell vertical seams — shell of unknown toughness (§9.11.1.2 g)', ok: null, note: 'Enter the shell courses to check' });

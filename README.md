@@ -7,6 +7,25 @@ drawing, the API 653 bottom minimum remaining thickness (MRT) calculation, and a
 Plain HTML, CSS and JavaScript modules. No build step, no server, no external libraries — it runs
 from GitHub Pages and keeps working with no connection once opened.
 
+## 0° at — turn the degree ring on the Floor map (v3.51.0)
+
+The Floor map toolbar has **0° at** next to Set datum: a slider (0–359.5°, 0.5° steps), a number box and −15 / −5 / −1 /
++1 / +5 / +15 buttons set where 0° sits, clockwise from the top of the drawing (`job.info.zeroAt`; missing = 0, so
+existing jobs and the golden files are unchanged; reset deletes it). The map follows live while the slider moves.
+Plates and indications are drawn in drawing coordinates and never move. Anything located by a tank angle is drawn at
+tank angle + zeroAt: the degree ring and its labels, shell nozzles, course 1 shell seams, critical zone scan squares
+and lower shell scan bars (`czScanFloor` places the scan from the turned 0°, so the plate under a scan follows it).
+Angles shown for floor points use `tankAngle(job, x, y)` (hover, indication θ in the report and CSV, area and plate
+reading angles in the floor UT CSV). The patch check against shell vertical seams (§9.11.1.2 g) compares in drawing
+angles. A red pointer marks 0° on the ring when it isn't at the top (screen, report drawings, SVG export). If the job
+has nozzles the panel asks whether they keep their angles (turn with 0°, the default) or stay where they are on the
+drawing (angles renumbered by the change). **North arrow** (same panel): none (default, `info.northMode` unset, so
+drawings are unchanged), *follows 0°* (`northMode: 'follow'`) or *set separately* (`'set'`, `info.northAt` = north's
+tank angle clockwise from 0°, its own slider, number box and step buttons); `northAt(job)` in `js/geometry.js`. The
+arrow is drawn in the top-left corner of the floor drawing at north + zeroAt; moving north never moves 0°. The
+settlement and roof plans keep 0° at the top. No schema change.
+Tests `tests/zero.test.mjs`; browser check "0° at".
+
 ## Edit floor layout button on the Floor map (v3.50.0)
 
 The Floor map toolbar always has **Edit floor layout** (it was *Edit layout*, shown only on free-layout floors). On a
@@ -1608,7 +1627,8 @@ The datum corner of each plate is marked on the map with a small green triangle 
   from the plate's edges. Typed negative values are refused.
 - **Annular plates:** the datum is the start seam (X runs clockwise along the shell) or the end seam
   (X runs counter-clockwise); Y is the distance in from the shell.
-- Angles are clockwise from 0° at the top of the drawing; the 0° label (N, manway, etc.) is set in Setup.
+- Angles are clockwise from 0°, which is at the top of the drawing unless it is turned with **0° at** on the Floor map
+  (v3.51); the 0° label (N, manway, etc.) is set in Setup.
 - The report marks the datum corners on the floor map, lists plates measured from a non-default
   corner, and the plate register shows each plate's datum corner.
 

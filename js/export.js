@@ -5,7 +5,7 @@ import { floatingLayout, plateUT, pointStatus, PT5, hasFixed, hasFloating } from
 import { sealEval, activeStds } from './seal.js';
 import { settleCalc, edgeEval, depEval, ELEV_UNITS, PSI_PER_MPA, hasEP, epOffsets, xKey, profileEval, stations as setStations } from './settle.js';
 import { utLocations, courseSummary, coursesWithElev, courseAt, readingElevations, getReading, fmtElev } from './shell.js';
-import { angleOf, toLocal, datumName, orientName } from './geometry.js';
+import { tankAngle, toLocal, datumName, orientName } from './geometry.js';
 import { AREA_SIDES, areaTypeText, czStations, czLastGap } from './floorut.js';
 
 export function download(name, data, type) {
@@ -45,7 +45,7 @@ export function indicationsCSV(job, layout, calc) {
     const fl = a.floor;
     rows.push([
       ind.no, a.plate?.label ?? '', a.plate?.kind ?? '', sm(ind.x), sm(ind.y),
-      fl ? r(fromMm(Math.hypot(fl.x, fl.y), 'big', job), U.bigDec) : '', fl ? r(angleOf(fl.x, fl.y), 1) : '',
+      fl ? r(fromMm(Math.hypot(fl.x, fl.y), 'big', job), U.bigDec) : '', fl ? r(tankAngle(job, fl.x, fl.y), 1) : '',
       sm(a.distShell), a.critical ? 'Yes' : '',
       ind.mflSignal ?? '', ind.mflPct ?? '', ind.scanRef ?? '', sm(ind.len), sm(ind.wid),
       RESULTS[ind.result || 'pending'], t(a.tNom), t(ind.utMin), ind.utMethod ?? '', t(ind.vtDepth), ind.vtCond ?? '', ind.coating ?? '',
@@ -84,7 +84,7 @@ export function floorUTCSV(job, layout, calc) {
   for (const a of F.areas || []) {
     const q = byId.get(a.id), p = layout.byKey.get(a.plate);
     const b = base(q); b[1] = t(a.tMin); b[2] = t(a.tAvg);
-    rows.push(['Area', a.no || '', p?.label ?? a.plate ?? '', sm(a.x), sm(a.y), q?.floor ? r(angleOf(q.floor.x, q.floor.y), 1) : '', sm(a.len), sm(a.wid), sm(q?.distShell), q?.critical ? 'Yes' : '', areaTypeText(a), side[a.side || ''], ...b, '', '', '', a.notes ?? '']);
+    rows.push(['Area', a.no || '', p?.label ?? a.plate ?? '', sm(a.x), sm(a.y), q?.floor ? r(tankAngle(job, q.floor.x, q.floor.y), 1) : '', sm(a.len), sm(a.wid), sm(q?.distShell), q?.critical ? 'Yes' : '', areaTypeText(a), side[a.side || ''], ...b, '', '', '', a.notes ?? '']);
   }
   if (F.cz?.on) {
     const sh = new Map((calc?.ut?.shell || []).map((x) => [x.key, x])), size = sm(F.cz.size);
@@ -103,7 +103,7 @@ export function floorUTCSV(job, layout, calc) {
       for (const [k, l] of [['tl', 'Top-left'], ['tr', 'Top-right'], ['c', 'Centre'], ['bl', 'Bottom-left'], ['br', 'Bottom-right']]) {
         if (rd[k] === null || rd[k] === undefined || rd[k] === '') continue;
         const q = byId.get('pl:' + p.key + ':' + k), b = base(q); b[1] = t(rd[k]);
-        rows.push(['Plate reading', l, p.label, '', '', q?.floor ? r(angleOf(q.floor.x, q.floor.y), 1) : '', '', '', sm(q?.distShell), q?.critical ? 'Yes' : '', '', '', ...b, '', '', '', '']);
+        rows.push(['Plate reading', l, p.label, '', '', q?.floor ? r(tankAngle(job, q.floor.x, q.floor.y), 1) : '', '', '', sm(q?.distShell), q?.critical ? 'Yes' : '', '', '', ...b, '', '', '', '']);
       }
     }
   }
@@ -227,7 +227,7 @@ export function svgForExport(svgMarkup) {
   const style = `<style>
   .plate{fill:#fff;stroke:#5b6470}.plate.annular{fill:#f3f5f8}.plate.scan-not{fill:url(#hatch-not)}.plate.scan-partial{fill:url(#hatch-part)}
   .hatch-bg{fill:#eceef1}.hatch-bg2{fill:#f7f8fa}.hatch-line{stroke:#9aa3ad}.shell{fill:none;stroke:#1d232b}.cz{fill:none;stroke:#c2410c;opacity:.7}
-  .ticks line{stroke:#1d232b}.ticks text,.plabels text{fill:#5b6470;font-family:Arial,sans-serif}.ticks text.zero{fill:#1d232b;font-weight:700}
+  .ticks line{stroke:#1d232b}.ticks text,.plabels text{fill:#5b6470;font-family:Arial,sans-serif}.ticks text.zero{fill:#1d232b;font-weight:700}.zero-mark{fill:#c0392b}.north circle{fill:none;stroke:#5b6470}.north line{stroke:#1d232b}.north path,.north text{fill:#1d232b}.north text{font-weight:700;font-family:Arial,sans-serif}
   .ilabel,.ftlabel{fill:#1d232b;font-family:Arial,sans-serif;font-weight:700}.rep{fill:none;stroke:#b91c1c;stroke-dasharray:3 2}.rep.bad{stroke:#b91c1c}
   .patchp path{fill:rgba(234,88,12,.14);stroke:#c2410c}.patchp path.true{fill:none}.patchp.fail path{stroke:#b91c1c}.patchp .plabel{fill:#c2410c;font-family:Arial,sans-serif;font-weight:700}
   .selring{fill:none;stroke:#0ea5e9}.nozzle path{fill:#fff;stroke:#1d232b}.nozzle .fl{fill:#1d232b}.nozzle.bad path{stroke:#b91c1c}.nozzle.bad .fl{fill:#b91c1c}.nozzle text{fill:#1d232b;font-family:Arial;font-weight:700;stroke:none}.datum{fill:#0f766e;opacity:.6}.datum.own{opacity:.9}.ft{fill:#fff;stroke:#1d232b}.ft-column{fill:#1d232b}.ft-patch{fill:#fde68a;fill-opacity:.6}.scalebar rect{fill:#1d232b}.scalebar text{fill:#1d232b;font-family:Arial}</style>`;
