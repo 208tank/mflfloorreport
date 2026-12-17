@@ -7,6 +7,15 @@ drawing, the API 653 bottom minimum remaining thickness (MRT) calculation, and a
 Plain HTML, CSS and JavaScript modules. No build step, no server, no external libraries — it runs
 from GitHub Pages and keeps working with no connection once opened.
 
+## Edit floor layout button on the Floor map (v3.50.0)
+
+The Floor map toolbar always has **Edit floor layout** (it was *Edit layout*, shown only on free-layout floors). On a
+floor built by the automatic grid, row by row or plate by plate it asks once, then switches the floor to the free
+layout — a copy of the plates as drawn, same keys and labels, so indications stay on their plates — and opens the
+editor. On a free-layout floor it opens the editor straight away; pressed again it leaves it. Tank setup → Layout
+method switches back (the free plates are kept). A locked (Complete) job refuses it. Browser check "free layout: the
+Floor map's Edit floor layout button".
+
 ## Free floor layout — drag, snap and size plates (v3.49.0, schema 12)
 
 Floors that mix vertical and horizontal plates (bands of vertical plates with horizontal sketch plates stacked beside
@@ -18,7 +27,7 @@ bottom plate its own rectangle (`layout.free = [{ id, x0, y0, w, h, row, no, lab
   corners, so indications, features and plate settings stay exactly where they were (tested on four fixtures:
   positions and the API 653 results are identical). Choosing another method keeps the free plates for later;
   *Start again from the automatic grid* replaces them.
-- **Floor map → Edit layout**: drag a plate (or several, Shift-click) — every edge snaps to the edges of the plates
+- **Floor map → Edit floor layout** (v3.50: on any floor): drag a plate (or several, Shift-click) — every edge snaps to the edges of the plates
   around it and the centre lines within 10 screen pixels, so corners meet corners; drag an edge of the selected plate
   to size it (snapping too); the panel sets row / plate number, label, position and size exactly, rotates 90°, adds the
   same plate above / below / left / right, deletes. **+ Band** adds n vertical plates side by side or n horizontal plates

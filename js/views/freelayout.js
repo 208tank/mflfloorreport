@@ -9,6 +9,7 @@ import { field, readInput } from '../app/fields.js';
 import { lockedNow } from '../app/lock.js';
 import { adjacent, band, checkFree, cleanPlate, edges, fid, freeFromLayout, numberByPosition, orientOf, plateLabel, resizeEdge, rotate, snapMove } from '../freelayout.js';
 import { buildLayout, plateAt, toFloor, toLocal } from '../geometry.js';
+import { recompute } from '../app/persist.js';
 import { fmt, inVal, u } from '../units.js';
 import { $, askConfirm, toast } from '../ui.js';
 import { esc as h } from '../util.js';
@@ -203,6 +204,19 @@ const readBig = (id) => { const v = parseFloat($(id)?.value); return Number.isFi
 const readInt = (id) => { const v = parseInt($(id)?.value, 10); return Number.isFinite(v) ? v : null; };
 
 onAction({
+  // v3.50: the Floor map's "Edit floor layout" button — on a floor built any other way it first switches to the free
+  // layout (a copy of the plates as drawn, same keys, so indications stay put), then opens Edit layout
+  'fl-edit': async () => {
+    if (S.mode === 'layout') { sel().clear(); redraw.mapMode('select'); redraw.side(); return; }
+    if (!isFree()) {
+      const how = { grid: 'with the automatic grid', custom: 'row by row', measured: 'plate by plate' }[S.job.layout.mode] || 'with the automatic grid';
+      if (!(await askConfirm(`Edit this floor's plates on the map?\n\nThe floor is built ${how}. Editing it switches it to the free layout: every plate is kept where it is, with its label, and indications stay on their plates. Tank setup → Layout method switches back (the free plates are kept for later).`, { ok: 'Switch and edit' }))) return;
+      if (!(S.job.layout.free || []).length) S.job.layout.free = freeFromLayout(S.layout);
+      S.job.layout.mode = 'free';
+      commit(); recompute();
+    }
+    redraw.mapMode('layout'); redraw.side();
+  },
   'fl-open': async () => { go('map'); redraw.mapMode('layout'); redraw.side(); },
   'fl-done': async () => { sel().clear(); redraw.mapMode('select'); redraw.side(); },
   'fl-undo': async () => undo(),

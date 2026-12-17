@@ -1933,6 +1933,31 @@ export default {
     await page.context().close();
   },
 
+  async 'free layout: the Floor map\'s Edit floor layout button switches a grid floor to the free layout and back out'({ browser, url, appPage }) {
+    const page = await appPage(browser, url);
+    const pos = () => page.evaluate(async () => { const { itemFloor } = await import('./js/geometry.js'); return window.tfi.job().indications.map((i) => itemFloor(window.__app.layout, i)); });
+    await page.evaluate(() => window.tfi.go('map'));
+    await page.waitForSelector('[data-act="fl-edit"]');
+    assert.equal(await page.evaluate(() => window.tfi.job().layout.mode), 'grid');
+    const before = await pos();
+    await page.click('[data-act="fl-edit"]');
+    await page.click('#confirmDlg [data-cf="yes"]');
+    await page.waitForSelector('.fl-side');
+    assert.equal(await page.evaluate(() => window.tfi.job().layout.mode), 'free');
+    assert.equal(await page.evaluate(() => window.__app.mode), 'layout');
+    assert.ok(await page.$eval('[data-act="fl-edit"]', (b) => b.classList.contains('on')));
+    const after = await pos();
+    before.forEach((b, i) => { if (b) assert.ok(Math.hypot(b.x - after[i].x, b.y - after[i].y) < 0.2, 'indication stays put'); });
+    // the button again leaves Edit layout; next time it opens straight away (already free)
+    await page.click('[data-act="fl-edit"]'); await page.waitForTimeout(150);
+    assert.equal(await page.evaluate(() => window.__app.mode), 'select');
+    assert.equal(await page.$('.fl-side'), null);
+    await page.click('[data-act="fl-edit"]'); await page.waitForSelector('.fl-side');
+    assert.equal(await page.$('#confirmDlg[open]'), null, 'no question once the floor is free');
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  },
+
   async 'free layout: convert keeps the indications; drag snaps a plate back into place; edge resize, band, nudge, rotate, delete and undo'({ browser, url, appPage }) {
     const page = await appPage(browser, url);
     const before = await page.evaluate(async () => { const { itemFloor } = await import('./js/geometry.js'); return window.tfi.job().indications.map((i) => itemFloor(window.__app.layout, i)); });

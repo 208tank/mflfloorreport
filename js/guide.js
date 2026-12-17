@@ -7,7 +7,7 @@
 // Text is written as HTML. [[view|Label]] becomes a button that opens that page when a job is open (plain bold text
 // otherwise). Keep sentences short and plain: this guide is shared with field crews.
 
-export const GUIDE_VERSION = '3.49.0';
+export const GUIDE_VERSION = '3.50.0';
 export const GUIDE_URL = 'https://208tank.github.io/mflfloorreport/';
 
 export const GUIDE = [
@@ -42,7 +42,7 @@ or without a connection once it has been opened.</p>
 <li>[[reg|Tank registry]] → the tank → <b>New inspection</b> (or <i>Add tank</i> the first time). Pick the <b>scope</b> (floor, shell, roofs, nozzles, foundation, settlement) and the floor layout to start from: <i>as found last time</i>, <i>registry layout</i> or <i>new floor</i>.</li>
 <li>[[setup|Tank setup]]: client, site, report number, inspection date, units (ft/in or m/mm), diameter, bottom and annular nominal thickness, plate width / length, row direction and the <b>0° reference</b> (N, manway …). Under <i>Report</i>, choose the full API 653 report or the small tank report (small tanks then get the [[small|Small tank checklist]]).</li>
 <li>Pick the <b>layout method</b>: <i>Automatic grid</i> for standard floors, <i>Row by row</i> when the plates per row are known, <i>Plate by plate</i> for a measured floor, or <i>Free layout</i> when vertical and horizontal plates are mixed (bands of vertical plates with sketch plates stacked beside them, ragged ends, replaced sections). The preview updates as you type.</li>
-<li><b>Free layout</b>: it starts as a copy of the layout you had (indications stay put). On the [[map|Floor map]] press <b>Edit layout</b>.
+<li><b>Free layout</b>: it starts as a copy of the layout you had (indications stay put). On the [[map|Floor map]] press <b>Edit floor layout</b> — on a floor built any other way it asks once and switches it to the free layout for you.
 Drag a plate and it <b>snaps</b> to the edges and corners of the plates around it; drag an edge of the selected plate to change its
 length; Shift-click to select several and move them together. <b>+ Band</b> adds a row of vertical plates side by side or a stack of
 horizontal ones, numbered by row and plate (e.g. 5/2, 5/3 … to match the scanner); the arrows add the same plate beside the one selected.

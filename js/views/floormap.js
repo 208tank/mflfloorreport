@@ -34,7 +34,7 @@ function viewMap() {
         <button class="btn sm${S.mode === 'feature' ? ' on' : ''}" data-act="mode" data-mode="feature" title="Click the map to add a floor feature">+ Feature</button>
         <button class="btn sm${S.mode === 'nozzle' ? ' on' : ''}" data-act="mode" data-mode="nozzle" title="Click at the shell to add a nozzle at that angle">+ Nozzle</button>
         <button class="btn sm${S.mode === 'utarea' ? ' on' : ''}" data-act="mode" data-mode="utarea" title="Click the map to add a UT area centred there (readings on Floor → UT readings)">+ UT area</button>
-        ${isFree() ? `<button class="btn sm${S.mode === 'layout' ? ' on' : ''}" data-act="mode" data-mode="layout" title="Move, size and add plates of the free layout">Edit layout</button>` : ''}
+        <button class="btn sm${S.mode === 'layout' ? ' on' : ''}" data-act="fl-edit" title="Move, size and add plates: drag them on the map (switches the floor to the free layout)">Edit floor layout</button>
         <button class="btn sm${S.mode === 'datum' ? ' on' : ''}" data-act="mode" data-mode="datum" title="Click inside a plate, in the corner the X/Y was measured from (D)">Set datum <kbd>D</kbd></button>
         <select id="ftType" class="sm" title="Feature type">${FT_TYPES.map(([k, v]) => `<option value="${k}" ${S.ftType === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
       </div>
@@ -424,6 +424,7 @@ export function setMode(m) {
   S.mode = m;
   if ((m === 'add' || m === 'place') && !S.showInds) { S.showInds = true; refreshLayers(); } // don't add an indication you can't see
   $$('[data-act="mode"]').forEach((b) => b.classList.toggle('on', b.dataset.mode === m || (m === 'place' && b.dataset.mode === 'add')));
+  $$('[data-act="fl-edit"]').forEach((b) => b.classList.toggle('on', m === 'layout'));
   drawMap();
   if (m === 'layout' || prev === 'layout') renderSide();
 }
