@@ -7,7 +7,7 @@
 // Text is written as HTML. [[view|Label]] becomes a button that opens that page when a job is open (plain bold text
 // otherwise). Keep sentences short and plain: this guide is shared with field crews.
 
-export const GUIDE_VERSION = '3.57.0';
+export const GUIDE_VERSION = '3.58.0';
 export const GUIDE_URL = 'https://208tank.github.io/mflfloorreport/';
 
 export const GUIDE = [
@@ -165,7 +165,8 @@ make the §4.3.2 corroded-area evaluation for you.</p>` },
   { id: 'other', title: 'The rest of the tank', html: `
 <p>Each part of the tank has the same pages: NDE (methods and readings), Observations, Photos, Analysis and Recommendations.</p>
 <ul>
-<li><b>Shell</b> → [[shell|Shell UT]]: courses, UT stations and reading elevations; Tab moves across, Enter moves up a station. The shell roll-out (0–360°; a plate that runs past 360° is drawn cut at the ends, numbered once) and the API 653 §4.3.3 evaluation follow.</li>
+<li><b>Shell</b> → [[shell|Shell UT]]: courses, UT stations and reading elevations; Tab moves across, Enter moves up a station. The shell roll-out (0–360°; a plate that runs past 360° is drawn cut at the ends, numbered once) and the API 653 §4.3.3 evaluation follow.
+Under it, <b>Original design</b> sets the tank data record beside the evaluation: above 200 °F (93 °C) design or operating temperature it asks for the allowable stress factor and its reference (it reduces S in t-min and the product fill height, not St); it flags a product SG above the original design SG, and a variable-point / elastic design or a diameter over 200 ft; with no joint recorded on an API 650 Annex A tank it suggests the joint for the recorded radiography (<b>Use it for all courses</b> — never automatic); and it compares each course's nominal and today's t-min with the original required thickness, design stress and corrosion allowance. The report prints the same under <i>Original design</i> in the shell chapter.</li>
 <li><b>Fixed roof</b> → [[roofF|Fixed roof UT]]: points by angle and distance from the centre, or click <i>+ Point on plan</i>.</li>
 <li><b>Floating roof</b> → [[roofL|Deck & pontoons]] (five readings per deck plate, pontoon condition) and [[seal|Rim seal]] (gap survey against US EPA / Canadian limits).</li>
 <li><b>Nozzles</b> → [[nozzles|Nozzle UT]]: neck readings at 12, 3, 6 and 9 o'clock.</li>

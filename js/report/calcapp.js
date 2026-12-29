@@ -4,7 +4,7 @@
 // own steps on its own numbers and is checked against its result by tests/calcapp.test.mjs. References are clause,
 // table and figure numbers only. No browser APIs.
 import { czLimitParts, nozzleUT, nozzleWall, RESULT_SHORT, UT_CLOCK } from '../calc.js';
-import { annularReq, designBasis } from '../design.js';
+import { annularReq, designBasis, sdFactor } from '../design.js';
 import { floatingLayout, hasFixed, hasFloating, plateUT, pointStatus, roofBad } from '../roof.js';
 import { activeStds, sealEval } from '../seal.js';
 import { fmt, fmtRate } from '../units.js';
@@ -173,8 +173,8 @@ export function calcPatches({ job, calc, N, patches }) {
 export function calcShell({ job, N, working, rows }) {
   const B = designBasis(job), met = job.units === 'metric';
   return block(N, { name: 'Shell t-min',
-    inputs: [['Tank diameter D', fmt(B.D, 'big', job), 'S', 'Tank setup'], ['Specific gravity G', h(B.G ?? '—'), 'S', 'Tank setup'], ['Maximum fill height', fmt(B.fill, 'big', job), 'S', blank(job.tank?.fillH) ? 'shell height (no fill height entered)' : 'Tank setup'], ['Construction code / edition', h([job.tank?.code, job.tank?.edition].filter(Boolean).join(', ') || '—'), 'S', 'Tank setup'], ['Course heights, materials, joints', 'per course', 'S', 'Shell courses'], ['Allowable stress S, joint efficiency E', 'per course', 'T', 'API 653 Table 4.1, Table 4.2 / 4.3'], ['Minimum readings', 'per course', 'M', 'Shell UT']],
-    assumptions: ['A t-min entered on a course replaces the calculated value (marked †).', 'Materials not listed use the app\'s unknown-material values (30,000 / 55,000 psi).', met ? 'SI form: t = 4.9 D (H − 0.3) G / (S E), not less than 2.5 mm.' : 'US form: t = 2.6 (H − 1) D G / (S E), not less than 0.100 in.', 'Single readings are compared with the t-min at their elevation; a reading below it is evaluated per §4.3.2.'],
+    inputs: [['Tank diameter D', fmt(B.D, 'big', job), 'S', 'Tank setup'], ['Specific gravity G', h(B.G ?? '—'), 'S', 'Tank setup'], ['Maximum fill height', fmt(B.fill, 'big', job), 'S', blank(job.tank?.fillH) ? 'shell height (no fill height entered)' : 'Tank setup'], ['Construction code / edition', h([job.tank?.code, job.tank?.edition].filter(Boolean).join(', ') || '—'), 'S', 'Tank setup'], ['Course heights, materials, joints', 'per course', 'S', 'Shell courses'], ['Allowable stress S, joint efficiency E', 'per course', 'T', 'API 653 Table 4.1, Table 4.2 / 4.3'], ['Minimum readings', 'per course', 'M', 'Shell UT'], ...(sdFactor(job) < 1 ? [['Allowable stress factor for temperature', String(sdFactor(job)), 'S', h(job.tank?.sdFactorRef || 'entered by the engineer')]] : [])],
+    assumptions: ['A t-min entered on a course replaces the calculated value (marked †).', 'Materials not listed use the app\'s unknown-material values (30,000 / 55,000 psi).', met ? 'SI form: t = 4.9 D (H − 0.3) G / (S E), not less than 2.5 mm.' : 'US form: t = 2.6 (H − 1) D G / (S E), not less than 0.100 in.', 'Single readings are compared with the t-min at their elevation; a reading below it is evaluated per §4.3.2.', ...(sdFactor(job) < 1 ? [`The product design stress S is multiplied by ${sdFactor(job)} for elevated temperature (entered); the hydrotest stress St is not.`] : [])],
     refs: ['API 653 §4.3.3.1', '§4.3.2', 'Table 4.1', 'Table 4.2 / 4.3'],
     working: () => `${step('t-min', met ? '4.9 D (H − 0.3) G / (S E)' : '2.6 (H − 1) D G / (S E)', '', 'per course in the table', '')}${step('Maximum product fill', met ? 'S E t / (4.9 D G) + 0.3' : 'S E t / (2.6 D G) + 1', '', 'from each course\'s minimum reading', '')}${step('Hydrostatic test height Ht', met ? 'St E t / (4.9 D) + 0.3' : 'St E t / (2.6 D) + 1', '', 'from each course\'s minimum reading', '')}${working()}`,
     results: rows, assess: job.secs?.shell?.assess || null,

@@ -22,6 +22,9 @@ export function designBasis(job) {
 export function defaultJoint(job) { return jointOptions(job.tank?.code, job.tank?.edition).options[0][0]; }
 
 /** Material, stresses, joint efficiency and calculated t-min for each course (bottom first). */
+/** T6a: the allowable product stress factor entered for elevated temperature (tank.sdFactor, 0–1); 1 when none. */
+export function sdFactor(job) { const f = job?.tank?.sdFactor; return f !== null && f !== undefined && f !== '' && +f > 0 && +f <= 1 ? +f : 1; }
+
 export function courseDesigns(job) {
   const B = designBasis(job), sh = job.shell || {};
   let z = 0;
@@ -33,14 +36,15 @@ export function courseDesigns(job) {
     const al = allowables(matl, num(c.Y), num(c.T), i < 2, riv);
     const Ej = num(c.E) ?? jointE(jKey) ?? 1;
     const Hc = Math.max(0, B.fill - z0) / FT; // ft of liquid above the course bottom
-    const SdMPa = al.SdMPa ?? al.Sd / PSI_MPA, StMPa = al.StMPa ?? al.St / PSI_MPA;
+    // T6a: an entered allowable-stress factor for elevated temperature reduces the product stress Sd (never St)
+    const fT = sdFactor(job), Sd = al.Sd * fT, SdMPa = (al.SdMPa ?? al.Sd / PSI_MPA) * fT, StMPa = al.StMPa ?? al.St / PSI_MPA;
     let tmin = null;
-    if (B.D > 0 && B.G > 0 && al.Sd > 0 && Ej > 0) {
+    if (B.D > 0 && B.G > 0 && Sd > 0 && Ej > 0) {
       tmin = job.units === 'metric' // C-27: SI form for metric jobs, t = 4.9 D (H − 0.3) G / (S E) ≥ 2.5 mm
         ? Math.max((4.9 * (B.D / 1000) * Math.max(0, (B.fill - z0) / 1000 - 0.3) * B.G) / (SdMPa * Ej), 2.5)
-        : Math.max((2.6 * Math.max(0, Hc - 1) * (B.D / FT) * B.G) / (al.Sd * Ej), 0.1) * IN;
+        : Math.max((2.6 * Math.max(0, Hc - 1) * (B.D / FT) * B.G) / (Sd * Ej), 0.1) * IN;
     }
-    return { id: c.id, no: i + 1, z0, z1: z, matl, known: !!m, Y, T, Emod, Sd: al.Sd, St: al.St, SdMPa, StMPa, sSrc: al.src, jKey, Ej, riveted: riv, Hc, tmin };
+    return { id: c.id, no: i + 1, z0, z1: z, matl, known: !!m, Y, T, Emod, Sd, St: al.St, SdMPa, StMPa, sSrc: al.src + (fT < 1 ? `; × ${fT} for temperature` : ''), jKey, Ej, riveted: riv, Hc, tmin };
   });
 }
 

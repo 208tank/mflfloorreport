@@ -7,6 +7,28 @@ drawing, the API 653 bottom minimum remaining thickness (MRT) calculation, and a
 Plain HTML, CSS and JavaScript modules. No build step, no server, no external libraries — it runs
 from GitHub Pages and keeps working with no connection once opened.
 
+## Tank data record — T6a: the shell's original design in the evaluation (v3.58.0)
+
+First of three calculation stages (T6a shell design basis, T6b corrosion rates and intervals from the history, T6c API
+12R1 limits as company settings). `js/shelldesign.js` (`designReview`) reads the tank data record beside the API 653
+§4.3.3 evaluation; the Shell page shows it as **Original design** and the shell chapter prints it (only when there is
+something to say, so existing reports are unchanged):
+
+- **Elevated temperature**: design (SVC-06) or operating temperature above 93 °C [200 °F] asks for an allowable stress
+  factor and its reference (`tank.sdFactor`, `tank.sdFactorRef`, entered from the user's reference — no table values in
+  the app). `courseDesigns` multiplies Sd by it (t-min, product fill height), never St; the calculation appendix lists it
+  as an input and an assumption. With no factor entered the report says the results are not conservative for that temperature.
+- **Specific gravity** above the original design SG (SVC-05): a re-rate item.
+- **Design method** other than one-foot (SHL-18), or D over 61 m [200 ft]: the app's t-min is the one-foot form.
+- **Joint efficiency**: with no joint on a course of an API 650 7th-edition-on tank with Annex A applied, the joint for the
+  recorded radiography (SHL-13 spot / none) is suggested from Table 4.2 — *Use it for all courses* sets it; nothing is automatic.
+- **Per course**: nominal, today's t-min, nominal − t-min, original required thickness (SHL-17), original design stress
+  (SHL-09), original corrosion allowance (SHL-15).
+
+Calculation and report golden files are unchanged. Checks: `tests/shelldesign.test.mjs` (the factor scales S, not St,
+in t-min and fill heights; invalid factors ignored; every flag on and off; the joint only suggested; the report block);
+browser check "tank data T6a".
+
 ## Tank data record — T5: Excel export and import (v3.57.0)
 
 - **Export to Excel** (Tank data page; registry card ⋯ menu): `buildTankXlsx` (`js/tankxlsx.js`) writes the record with the
@@ -1854,6 +1876,7 @@ every limit is editable.
 | `js/tankdata.js` | Tank data record: where each catalogue field is kept, conditions, status and completeness (T1) |
 | `js/views/tankdata.js` | Tank data page: the tank data record editor (T2), the job's link to its registry tank (T3). |
 | `js/report/tankrec.js` | Report appendix: the tank data record (T4). |
+| `js/shelldesign.js`, `js/report/shelldesign.js` | Shell original design beside the evaluation: flags, temperature factor, per-course comparison (T6a) |
 | `js/tankxlsx.js`, `js/views/tankxlsx.js` | Tank data workbook: export, read back, preview and apply (T5). |
 | `js/quantities.js` | Quantities stored in SI and shown in the job's units (T1) |
 | `js/smallcalc.js` | Small tank calculations: thickness and rates, intervals, planar tilt, edge settlement (S2) |

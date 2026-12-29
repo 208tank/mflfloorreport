@@ -17,6 +17,7 @@ import { itemFloor, tankAngle, zeroAt, refCornerName, datumName, orientName } fr
 import { inScope } from './registry.js';
 import { escText as h } from './util.js';
 import { tankRecordApp, TANKREC_CSS } from './report/tankrec.js';
+import { shellDesignBlock } from './report/shelldesign.js';
 import { assembleReport, layoutOf, legendList, numbering, sheetHTML, swatch } from './report/frame.js';
 import { governingIds, indTableHTML, IND_CSS, listOnSheet, sheetNote, sideListHTML } from './report/indlist.js';
 import { assessBox, execCh, personnelCh, remMark, resultBox, scopeCh, tankCh, vm } from './report/front.js';
@@ -221,7 +222,7 @@ ${patches.some((pp) => pp.checks.length) ? `${N.table('Critical zone patch plate
         const working = () => `${N.table('Shell evaluation — API 653 §4.3.3')}<table class="grid small"><thead><tr><th>Course</th><th>Material</th><th>Joint</th><th class="n">E</th><th class="n">Y (psi)</th><th class="n">Sd (psi)</th><th class="n">St (psi)</th><th class="n">Liquid above (${U.big})</th><th class="n">t-min calc${vm('C')}</th><th class="n">t-min used</th><th class="n">Min reading${vm('M')}</th><th class="n">Max fill (${U.big})${vm('C')}</th><th class="n">Hydrotest Ht (${U.big})${vm('C')}</th></tr></thead><tbody>${rr}</tbody></table>
         <p class="note">t-min = 2.6 (H − 1) D G / (S E), not less than 0.100 in (SI form for metric jobs) (API 653 §4.3.3.1 a); single readings compared with the t-min at their elevation (§4.3.3.1 b) and evaluated per §4.3.2 when below it, D = ${fmt(B.D, 'big', job)}, G = ${B.G}, maximum fill height ${fmt(B.fill, 'big', job)}; S from API 653 Table 4.1 (lower two courses / upper courses), E from Table 4.2 / 4.3 for ${h([job.tank.code, job.tank.edition].filter(Boolean).join(', ') || 'unknown code')}. <sup>†</sup> t-min entered by the inspector. ${[...new Set(courses.map((c) => c.d?.matl))].filter((m) => MAT_NOTES[m]).map((m) => h(m) + ': ' + h(MAT_NOTES[m])).join(' ')} Fill and hydrostatic test heights (Ht = St E t / (2.6 D) + 1) from each course's minimum reading, measured from the tank bottom${pm ? `: maximum product fill <b>${fmt(pm.v, 'big', job)}</b> (course ${pm.c})` : ''}${hm ? `, hydrostatic test height <b>${fmt(hm.v, 'big', job)}</b> (course ${hm.c})` : ''}.</p>`;
         later.shellRows = ev.map(({ c, s2 }) => [`Course ${c.no} — minimum reading`, s2?.min != null ? fmt(s2.min, 't', job) : '—', `t-min ${fmt(c.tMin, 't', job)}`, s2?.status === 'Below t-min' ? '<b>Below t-min</b>' : h(s2?.status || '—'), 'course.' + c.id]).concat(pm ? [['Maximum product fill height', fmt(pm.v, 'big', job), `course ${pm.c} governs`, '—', 'fill']] : [], hm ? [['Hydrostatic test height', fmt(hm.v, 'big', job), `course ${hm.c} governs`, '—', 'hydro']] : []);
-        return summary + defer('shelleval', () => working()); })()}
+        return summary + shellDesignBlock({ job, N }) + defer('shelleval', () => working()); })()}
       </section>
     ${sheetHTML(N, SI, { cls: drawBig, section: 'Shell roll-out', figure: 'Shell roll-out — courses, plates, UT stations and nozzles, viewed from outside', view: 'Shell roll-out — viewed from outside', scale: 'To scale, as dimensioned',
       drawing: rolloutSVG(job, { print: true }), wrap: 'ro-print',

@@ -1,10 +1,12 @@
 // Shell screen: course build, shell UT readings and the shell evaluation (refactoring step 5).
 import { S } from '../app/state.js';
 import { field, focusSel, readInput, rerenderKeep } from '../app/fields.js';
-import { defineView, redraw } from '../app/nav.js';
+import { defineView, redraw, renderView } from '../app/nav.js';
 import { onAction, onChange } from '../app/actions.js';
 import { commit } from '../app/persist.js';
 import { defaultJoint, designBasis, fillFromT } from '../design.js';
+import { designReview } from '../shelldesign.js';
+import { qFmt } from '../quantities.js';
 import { uid } from '../model.js';
 import { autoLocCount, autoPlateCount, courseAt, coursePlates, courseSummary, coursesWithElev, defaultShell, defaultZones, fmtElev, getReading, readingElevations, rolloutSVG, shellHeight, SPACING_MM, utLocations, zKey, zoneCount } from '../shell.js';
 import { jointLabel, jointOptions, MATERIALS, PSI_MPA } from '../tables.js';
@@ -114,6 +116,26 @@ export function shellEvalHTML() {
     <div class="tblwrap"><table class="grid seval"><thead><tr><th>Course</th><th>Material</th><th>Joint</th><th class="n">E</th><th>Y (${su})</th><th>T (${su})</th><th class="n">Sd (${su})</th><th class="n">St (${su})</th><th class="n">Liquid above course (${U.big})</th><th class="n">t-min calc</th><th class="n">t-min used</th><th class="n">Min. reading</th><th>Status</th><th class="n" title="Product fill height this course's minimum reading supports">Max fill (${U.big})</th><th class="n" title="API 653 4.3.3.2 hydrostatic test height from this course's minimum reading">Hydrotest Ht (${U.big})</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="small">${prodMin ? `Maximum product fill height from the minimum readings: <b>${fmt(prodMin.v, 'big', job)}</b> (course ${prodMin.c})` : ''}${hydMin ? ` · hydrostatic test height: <b>${fmt(hydMin.v, 'big', job)}</b> (course ${hydMin.c})` : ''}${prodMin && prodMin.v < B.fill - 1 ? ` · <b class="bad">below the maximum fill height ${fmt(B.fill, 'big', job)}</b>` : ''}</p>
     <p class="muted small">t-min = 2.6 (H − 1) D G / (S E), not less than 0.100 in (SI: 4.9 D (H − 0.3) G / (S E), not less than 2.5 mm) (API 653 §4.3.3.1 a). Single readings are compared with the t-min at their elevation (§4.3.3.1 b) and evaluated per §4.3.2 when below it. S = product design stress from Table 4.1 — lower two courses use the smaller of 0.80Y / 0.429T, upper courses 0.88Y / 0.472T; riveted 21,000 psi. E from Table 4.2 (welded, by code and edition) or Table 4.3 (riveted). Hydrotest Ht = St E t / (2.6 D) + 1 (4.3.3.2). Fill and test heights use each course's minimum reading and are measured from the tank bottom. Y / T: type to override the table. Stresses in ${su}.</p>
+  </section>${designReviewHTML()}`;
+}
+
+/** T6a: the shell's original design (tank data record) beside the evaluation — flags and a comparison per course. */
+function designReviewHTML() {
+  const job = S.job, R = designReview(job), U = u(job), met = job.units === 'metric', t = (v) => (v === null ? '—' : fmt(v, 't', job, false));
+  const temp = (c) => (c === null ? '' : met ? `${c.toFixed(0)} °C` : `${((c * 9) / 5 + 32).toFixed(0)} °F`);
+  const flags = [];
+  if (R.temp.hot || R.temp.factor !== null) flags.push(`<div class="callout ${R.temp.missing ? 'warn' : 'info'} small"><b>Elevated temperature.</b> ${R.temp.hot ? `The ${R.temp.designC !== null && R.temp.designC > 93.3 ? `design temperature (${temp(R.temp.designC)})` : `operating temperature (${temp(R.temp.opC)})`} is above ${met ? '93 °C' : '200 °F'}: the allowable product stress S needs a reduction for temperature (API 653 §4.3.3.1, API 650 Annex M). Enter the factor from your reference; it multiplies S in t-min and the product fill height (not St).` : 'A temperature factor is entered, though no recorded temperature is above ' + (met ? '93 °C.' : '200 °F.')}
+      <div class="fgrid g4">${field('Allowable stress factor for temperature (0–1)', 'tank.sdFactor', 'num', { ph: '1 = none' })}<div class="span2">${field('Reference for the factor', 'tank.sdFactorRef', 'text', { ph: 'e.g. API 650 Table M.1, 400 °F' })}</div></div></div>`);
+  if (R.sg.over) flags.push(`<div class="callout warn small"><b>Specific gravity above the original design.</b> The product SG ${R.sg.current} is above the original design SG ${R.sg.design}: a re-rate item. t-min above uses the current SG.</div>`);
+  if (R.method.flag) flags.push(`<div class="callout info small"><b>Shell design method.</b> ${R.method.recorded ? `The shell was designed by the ${h(R.method.recorded)} method` : 'The diameter is over 61 m [200 ft]'}${R.method.big && R.method.recorded ? ' and the diameter is over 61 m [200 ft]' : ''}. The t-min above is the one-foot form of API 653 §4.3.3.1; evaluate by the variable-design-point method where it applies (§4.3.3.1, API 650 §5.6.4).</div>`);
+  if (R.joint.suggest) flags.push(`<div class="callout info small"><b>Joint efficiency.</b> No joint is recorded for course${R.joint.courses.length > 1 ? 's' : ''} ${R.joint.courses.join(', ')}. The original radiography is <b>${h(R.joint.rt)}</b> on an API 650 Annex A tank: <b>${h(R.joint.suggest.label)}</b> (API 653 Table 4.2). <button class="btn sm" data-act="shd-joint" data-k="${h(R.joint.suggest.key)}">Use it for all courses</button></div>`);
+  const sdTxt = (mpa) => (mpa === null ? '—' : h(qFmt(mpa, 'stress', job)));
+  const rows = R.courses.slice().reverse().map((c) => `<tr><td><b>${c.no}</b></td><td class="n">${t(c.tNom)}</td><td class="n">${t(c.tmin)}${c.tminSet ? '<sup title="Entered">E</sup>' : ''}</td><td class="n${c.excess !== null && c.excess < 0 ? ' bad' : ''}">${c.excess === null ? '—' : t(c.excess)}</td><td class="n">${t(c.tReq)}</td><td class="n">${c.tReq !== null && c.tmin !== null ? t(c.tReq - c.tmin) : '—'}</td><td class="n">${sdTxt(c.sdOrig)}</td><td class="n">${t(c.ca)}</td></tr>`).join('');
+  return `<section class="card shell-review"><div class="sp-head"><h2>Original design</h2><span class="muted small">From the tank data record</span></div>
+    ${flags.join('') || '<p class="muted small">No temperature, specific gravity, design method or joint item to flag.</p>'}
+    ${R.recorded ? `<div class="tblwrap"><table class="grid small"><thead><tr><th>Course</th><th class="n">Nominal (${U.small})</th><th class="n">t-min now</th><th class="n">Nominal − t-min</th><th class="n">Original required t</th><th class="n">Original required − t-min now</th><th class="n">Original design stress</th><th class="n">Original CA</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="muted small">Original values as recorded on the Tank data page (Shell courses). Nominal − t-min is the metal above today's minimum; a negative value means the nominal plate is thinner than t-min.</p>`
+      : `<p class="muted small">Record the original required thickness, design stress and corrosion allowance per course on the <button type="button" class="linkbtn" data-go="tankdata">Tank data</button> page (Shell courses) to compare them with today's t-min.</p>`}
   </section>`;
 }
 
@@ -156,6 +178,7 @@ export function refreshShell() {
 defineView('shell', viewShell);
 
 onAction({
+  'shd-joint': (el) => { if (!S.job) return; S.job.shell.joint = el.dataset.k; commit(); renderView(); },
   'course-add': async (el, id, e, act) => {
     {
       const sh = (S.job.shell = S.job.shell || defaultShell()); sh.courses = sh.courses || [];

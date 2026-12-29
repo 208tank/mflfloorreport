@@ -2826,6 +2826,28 @@ export default {
     assert.deepEqual(page.errors, []);
     await page.context().close();
   },
+
+  async 'tank data T6a: the shell page shows the original design, takes a temperature factor and suggests a joint'({ browser, url, appPage }) {
+    const page = await appPage(browser, url);
+    await page.evaluate(() => { const j = window.tfi.job(); j.tank.dd.temp_max_design = 120; j.tank.sg = 1.05; j.tank.dd.sg_design = 1.0;
+      j.tank.code = 'API 650'; j.tank.edition = 'Ninth, July 1993'; j.tank.dd.constr_annex = ['A']; j.tank.dd.rt_extent = 'Spot'; j.shell.joint = ''; j.shell.courses.forEach((c) => { c.joint = ''; });
+      j.shell.courses[0].dd = { t_req: 9 }; window.tfi.commit(); window.tfi.go('shell'); });
+    await page.waitForSelector('.shell-review');
+    const txt = await page.textContent('.shell-review');
+    assert.match(txt, /Elevated temperature/); assert.match(txt, /Specific gravity above the original design/); assert.match(txt, /Annex A spot RT \(E 0\.85\)/);
+    assert.match(txt, /Original required t/);
+    const sd0 = await page.evaluate(async () => (await import('./js/design.js')).courseDesigns(window.tfi.job())[0].Sd);
+    await page.fill('[data-bind="tank.sdFactor"]', '0.9'); await page.press('[data-bind="tank.sdFactor"]', 'Tab'); await page.waitForTimeout(300);
+    const sd1 = await page.evaluate(async () => (await import('./js/design.js')).courseDesigns(window.tfi.job())[0].Sd);
+    assert.ok(Math.abs(sd1 - 0.9 * sd0) < 1e-6, `${sd0} → ${sd1}`);
+    await page.click('[data-act="shd-joint"]'); await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => window.tfi.job().shell.joint), 'w:650-7:1');
+    await page.evaluate(() => window.tfi.go('report')); await page.waitForSelector('#reportRoot #ch-shell');
+    const rp = await page.textContent('#reportRoot #ch-shell');
+    assert.match(rp, /Original design/); assert.match(rp, /multiplied by 0\.9/); assert.match(rp, /above the original design SG/);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  },
 };
 
 /** In the page: create the v3.6.0 database (version 3) with two jobs, a photo, a tank and their cards. Returns the stores. */
