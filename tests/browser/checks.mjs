@@ -2714,6 +2714,51 @@ export default {
     assert.deepEqual(page.errors, []);
     await page.context().close();
   },
+
+  async 'tank data T3: a job shows its registry tank data read-only, edits it in the registry and takes changes'({ browser, url, appPage }) {
+    const page = await appPage(browser, url);
+    await page.evaluate(() => window.tfi.go('reg')); await page.click('[data-act="reg-build"]'); await page.waitForTimeout(500);
+    const jid = await page.evaluate(() => window.tfi.job().id);
+    assert.ok(await page.evaluate(() => !!window.tfi.job().tankRef));
+    await page.evaluate(() => window.tfi.go('tankdata')); await page.waitForSelector('.td-reg');
+    assert.match(await page.textContent('.td-reg'), /Matches the registry/);
+    // the record is read-only in the job; per-inspection values stay editable
+    assert.equal(await page.$('[data-tp="tank.dd.drawing_nos"]'), null);
+    assert.ok(await page.$('#td-SVC-03 input'));
+    assert.equal(await page.$('[data-act="td-hist-add"]'), null);
+    // Edit tank data → the registry editor → Done goes back to the job, which takes the new data
+    await page.click('[data-act="td-edit-reg"]'); await page.waitForSelector('[data-tp="tank.dd.drawing_nos"]');
+    assert.match(await page.textContent('#nav'), /Done — back to the job/);
+    await page.fill('[data-tp="tank.dd.drawing_nos"]', 'D-101 rev 4'); await page.press('[data-tp="tank.dd.drawing_nos"]', 'Tab'); await page.waitForTimeout(300);
+    await page.click('[data-act="reg-done"]');
+    await page.waitForFunction((id) => window.tfi.job()?.id === id && window.__app.view === 'tankdata', jid);
+    await page.waitForTimeout(400);
+    assert.equal(await page.evaluate(() => window.tfi.job().tank.dd.drawing_nos), 'D-101 rev 4');
+    assert.match(await page.textContent('.td-reg'), /Matches the registry/);
+    // the registry changes elsewhere: the Dashboard flags the job, and the job takes the change on request
+    await page.evaluate(async () => {
+      const { db } = await import('./js/db.js'), { loadTanks } = await import('./js/app/persist.js');
+      const t = (await db.allTanks())[0]; t.tank.dd.drawing_nos = 'D-101 rev 5'; t.tank.facts = { ...(t.tank.facts || {}), seismic: true }; t.updated = Date.now() + 1000;
+      await db.putTank(t); await loadTanks();
+    });
+    await page.evaluate(() => window.tfi.go('dash')); await page.waitForTimeout(300);
+    assert.match(await page.textContent(`[data-dash="${jid}"]`), /Registry tank data changed/);
+    assert.match(await page.textContent(`[data-dash="${jid}"]`), /Tank data \d+\/\d+/);
+    await page.evaluate(() => window.tfi.go('tankdata')); await page.waitForSelector('.td-diff');
+    assert.match(await page.textContent('.td-diff'), /registry’s tank data changed.*Drawing numbers and revisions.*Tank characteristics/s);
+    await page.click('[data-act="td-take"]'); await page.click('#confirmDlg [data-cf="yes"]'); await page.waitForTimeout(400);
+    assert.equal(await page.evaluate(() => window.tfi.job().tank.dd.drawing_nos), 'D-101 rev 5');
+    assert.equal(await page.evaluate(() => window.tfi.job().tank.facts.seismic), true);
+    assert.match(await page.textContent('.td-reg'), /Matches the registry/);
+    await page.evaluate(() => window.tfi.go('dash')); await page.waitForTimeout(300);
+    assert.doesNotMatch(await page.textContent(`[data-dash="${jid}"]`), /Registry tank data changed/);
+    // a job not linked to the registry edits its own copy
+    await page.evaluate(() => { window.tfi.job().tankRef = null; window.tfi.commit(); window.tfi.go('tankdata'); }); await page.waitForTimeout(300);
+    assert.ok(await page.$('[data-tp="tank.dd.drawing_nos"]'));
+    assert.match(await page.textContent('.td-reg'), /not linked to a tank in the registry/);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  },
 };
 
 /** In the page: create the v3.6.0 database (version 3) with two jobs, a photo, a tank and their cards. Returns the stores. */

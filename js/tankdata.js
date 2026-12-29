@@ -296,3 +296,51 @@ export function migrateTankData(tank) {
   for (const [k, v] of Object.entries(o(tank?.hist))) if (LISTS[k] && Array.isArray(v)) hist[k] = v;
   return { dd: o(tank?.dd), ddm: o(tank?.ddm), hist, facts: o(tank?.facts) };
 }
+
+/* ------------------------------------------------------------ job ↔ registry: the record (T3) --- */
+/** Catalogue fields that are edited on another page (Tank data shows them read-only with a link there). */
+export const EDITED_ELSEWHERE = new Set(['COD-01', 'COD-02', 'BTM-05', 'BTM-11', 'BTM-13', 'CTG-01', 'SVC-07', 'ROF-01', 'ROF-04', 'FLR-01', 'FLR-11', 'FLR-08', 'FLR-09', 'SET-10']);
+/** Tank fields whose value belongs to one inspection (product, SG, fill height, operating temperature, last internal). */
+export const PER_INSPECTION = new Set(['SVC-01', 'SVC-03', 'GEO-03', 'SVC-07', 'INS-03']);
+const same = (x, y) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null);
+const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+const setP = (o, p, v) => { const ks = p.split('.'), last = ks.pop(); let a = o; for (const k of ks) a = a[k] = a[k] && typeof a[k] === 'object' ? a[k] : {}; a[last] = v; };
+/** The record fields the Tank data page edits in place: the ones a job takes from the registry. */
+const recordFields = () => TANK_FIELDS.filter((f) => { if (!isTankField(f) || PER_INSPECTION.has(f.id) || EDITED_ELSEWHERE.has(f.id)) return false; const h = homeOf(f); return !h.calc && !h.derived && (h.at || h.list || h.dd); });
+const itemDd = (list, id) => list?.find((x) => x.id === id)?.dd;
+
+/**
+ * Where a job's tank data record differs from its registry tank: the labels of the fields (and "Tank
+ * characteristics" for the facts). Per-course / per-nozzle values are compared for the items both have; a light job
+ * (no shell) skips the courses. Per-inspection fields and fields edited on other pages are not part of the record.
+ */
+export function recordDiff(job, t) {
+  if (!job || !t) return [];
+  const out = new Set(), lists = new Set(), J = job.tank || {}, T = t.tank || {};
+  for (const f of recordFields()) {
+    const h = homeOf(f);
+    let d = false;
+    if (h.at) d = !same(getP(job, h.at), getP(t, h.at));
+    else if (h.list) { if (lists.has(h.list)) continue; lists.add(h.list); d = !same(J.hist?.[h.list] || [], T.hist?.[h.list] || []); if (d) out.add(LISTS[h.list].label); continue; }
+    else if (h.course) { if (!job.shell) continue; d = (job.shell.courses || []).some((c) => (t.shell?.courses || []).some((x) => x.id === c.id) && !same(c.dd?.[h.course], itemDd(t.shell.courses, c.id)?.[h.course])); }
+    else if (h.nozzle) d = (job.nozzles || []).some((n) => (t.nozzles || []).some((x) => x.id === n.id) && !same(n.dd?.[h.nozzle], itemDd(t.nozzles, n.id)?.[h.nozzle]));
+    if (!d) d = !same(J.ddm?.[f.id], T.ddm?.[f.id]);
+    if (d) out.add(f.label);
+  }
+  if (!same(J.facts || {}, T.facts || {})) out.add('Tank characteristics');
+  return [...out];
+}
+
+/** Take the registry tank's record into a job (its per-inspection values and readings are left alone). */
+export function takeRecord(job, t) {
+  const J = (job.tank = job.tank || {}), T = t.tank || {};
+  for (const f of recordFields()) { const h = homeOf(f); if (h.at && !h.at.startsWith('tank.dd.')) setP(job, h.at, clone(getP(t, h.at)) ?? null); }
+  J.dd = clone(T.dd || {}); J.hist = clone(T.hist || {}); J.facts = clone(T.facts || {});
+  const keep = Object.fromEntries(Object.entries(J.ddm || {}).filter(([id]) => PER_INSPECTION.has(id) || EDITED_ELSEWHERE.has(id)));
+  J.ddm = { ...Object.fromEntries(Object.entries(clone(T.ddm || {})).filter(([id]) => !keep[id] && !PER_INSPECTION.has(id) && !EDITED_ELSEWHERE.has(id))), ...keep };
+  if (J.dd.cp_present != null && J.dd.cp_present !== '') J.cp = !/^none/i.test(String(J.dd.cp_present));
+  for (const c of job.shell?.courses || []) { const d = itemDd(t.shell?.courses, c.id); if (d) c.dd = clone(d); }
+  for (const n of job.nozzles || []) { const d = itemDd(t.nozzles, n.id); if (d) n.dd = clone(d); }
+  job.tankSync = t.updated || Date.now();
+  return job;
+}

@@ -7,6 +7,22 @@ drawing, the API 653 bottom minimum remaining thickness (MRT) calculation, and a
 Plain HTML, CSS and JavaScript modules. No build step, no server, no external libraries — it runs
 from GitHub Pages and keeps working with no connection once opened.
 
+## Tank data record — T3: the job side (v3.55.0)
+
+- **A job's tank data is the registry's.** On a job linked to a registry tank, the Tank data page shows the record
+  read-only, with **Edit tank data**: it opens the registry editor, whose menu then reads *Done — back to the job*. Back in
+  the job, the new data is taken in when the job had the registry's data before (otherwise the page asks). Per-inspection
+  values (product, SG, fill height, operating temperature, last internal inspection) stay editable in the job.
+- **Registry changed since the job's copy** (`job.tankSync` = the registry tank's `updated` when the job took it; set by
+  New inspection, Take and Update registry): the page lists the fields that differ and offers *Take the registry's tank
+  data* or *Update registry from this job*. `recordDiff` / `takeRecord` (`js/tankdata.js`) compare and copy the record —
+  `tank.dd`, `ddm`, `hist`, `facts`, per-course and per-nozzle `dd`, and the catalogue fields kept in `tank.*` / `info.*` —
+  and leave per-inspection values, readings and fields edited on other pages alone.
+- **Dashboard** cards of open full jobs show *Tank data done/required* while the registry tank has required fields
+  missing, and *Registry tank data changed*. Complete jobs keep the tank data they were issued with (no take, no flag).
+- Tank setup's *Scope & registry* card lists *Tank data record* separately from *Tank details* when they differ.
+- Jobs not linked to the registry (or whose registry tank isn't on this device) edit their own copy, as before.
+
 ## Tank data record — T2: the tank data editor and tank-first New job (v3.54.0)
 
 - **Tank data** page (job menu, and *Tank data record* first in the registry editor): every tank field of the catalogue in

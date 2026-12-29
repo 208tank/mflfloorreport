@@ -4,10 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { migrate, newJob, SCHEMA } from '../js/model.js';
-import { TANK_FIELDS, FIELD_CATEGORIES, FIELD, isTankField, homeOf, kindOf, optionsOf, ruleOf, CONDITIONS, FACTS, applies, statusOf, valueOf, completeness, LISTS, LIST_OF, migrateTankData, QUANTITY, qShow, qStore, qFmt, tankCalc } from '../js/tankdata.js';
+import { TANK_FIELDS, FIELD_CATEGORIES, FIELD, isTankField, homeOf, kindOf, optionsOf, ruleOf, CONDITIONS, FACTS, applies, statusOf, valueOf, completeness, LISTS, LIST_OF, migrateTankData, QUANTITY, qShow, qStore, qFmt, tankCalc, recordDiff, takeRecord } from '../js/tankdata.js';
 import { buildLayout } from '../js/geometry.js';
 import { api653 } from '../js/calc.js';
-import { jobFromTank } from '../js/registry.js';
+import { jobFromTank, diffFromTank } from '../js/registry.js';
 import { tankFromJob, applyTank, staticFrom } from '../js/registry.js';
 import { validateJobFile } from '../js/validate.js';
 import { diffJobs } from '../js/revdiff.js';
@@ -188,4 +188,35 @@ test('T2: the registry keeps the shell material and joint and the tank’s curre
   const last = structuredClone(k); last.tank.sg = 1.1; last.info.product = 'Crude';
   const k2 = jobFromTank(t, { scope: ['floor'], last });
   assert.equal(k2.tank.sg, 0.92, 'the tank record first'); assert.equal(k2.info.product, 'Diesel');
+});
+
+test('T3: a job and its registry tank — the record compared and taken, per-inspection values kept', () => {
+  const t = tankFromJob(migrate(fixture('demo'))); t.updated = 1000;
+  const j = jobFromTank(t, { scope: ['floor', 'shell'] });
+  assert.equal(j.tankSync, 1000);
+  assert.deepEqual(recordDiff(j, t), []); assert.deepEqual(diffFromTank(j, t), []);
+  // the registry changes: a dd field, a per-course value, a history row, a fact, a status and a field kept in tank.*
+  const c0 = t.shell.courses[0].id, n0 = t.nozzles[0].id;
+  t.tank.dd.drawing_nos = 'D-101 rev 3'; t.shell.courses[0].dd = { ...(t.shell.courses[0].dd || {}), sd_orig: 'Spot' };
+  t.nozzles[0].dd = { ...(t.nozzles[0].dd || {}), noz_repad: '150#' };
+  t.tank.hist.hydro = [{ id: 'h1', date: '2019-05-02' }]; t.tank.facts.seismic = true;
+  t.tank.ddm['COD-05'] = { st: 'nav', why: 'Owner to confirm' }; t.tank.yearBuilt = 1971; t.updated = 2000;
+  // the job's own per-inspection values
+  j.tank.sg = 0.85; j.info.product = 'Jet A'; j.tank.ddm['SVC-03'] = { src: 'measured' };
+  const d = recordDiff(j, t);
+  for (const x of ['Drawing numbers and revisions', 'Hydrostatic tests', 'Tank characteristics', 'Year built / date erected']) assert.ok(d.includes(x), x + ' in ' + d.join(', '));
+  assert.ok(d.length >= 7, d.join(', '));
+  assert.deepEqual(diffFromTank(j, t).filter((x) => x === 'Tank data record'), ['Tank data record']);
+  j.indications = migrate(fixture('demo')).indications; const inds = JSON.stringify(j.indications);
+  takeRecord(j, t);
+  assert.deepEqual(recordDiff(j, t), []);
+  assert.equal(j.tank.dd.drawing_nos, 'D-101 rev 3'); assert.equal(j.shell.courses.find((c) => c.id === c0).dd.sd_orig, 'Spot');
+  assert.equal(j.nozzles.find((n) => n.id === n0).dd.noz_repad, '150#'); assert.equal(j.tank.hist.hydro[0].date, '2019-05-02');
+  assert.equal(j.tank.facts.seismic, true); assert.equal(j.tank.yearBuilt, 1971); assert.deepEqual(j.tank.ddm['COD-05'], { st: 'nav', why: 'Owner to confirm' });
+  assert.equal(j.tank.sg, 0.85); assert.equal(j.info.product, 'Jet A'); assert.deepEqual(j.tank.ddm['SVC-03'], { src: 'measured' });
+  assert.equal(j.tankSync, 2000);
+  assert.ok(j.indications.length > 0); assert.equal(JSON.stringify(j.indications), inds, 'indications are not touched');
+  // a light job (no shell) skips the per-course values
+  const { shell: _s, ...lite } = j; t.shell.courses[0].dd.sd_orig = 'Full';
+  assert.deepEqual(recordDiff(lite, t), []); assert.ok(recordDiff(j, t).length === 1);
 });

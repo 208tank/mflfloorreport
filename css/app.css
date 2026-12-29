@@ -1079,3 +1079,8 @@ svg .north path { fill: var(--ink, #1d232b); } svg .north text { fill: var(--ink
 @media (max-width: 900px) { .td-wrap { grid-template-columns: 1fr; } .td-navs { position: static; flex-direction: row; flex-wrap: wrap; max-height: none; } .td-nav { flex: 1 1 200px; } .td-row { grid-template-columns: 1fr; } .td-r { justify-content: flex-start; } }
 
 .dlg:has(.nj-dlg) { width: min(780px, 94vw); } .nj-dlg { padding: 18px 20px; } .nj-dlg h2 { margin: 0; font-size: 18px; } .nj-dlg .nj-list { max-height: 55vh; overflow: auto; margin-top: 8px; }
+/* T3: the job's link to its registry tank on Tank data */
+.td-reg .reg-link { margin-top: 0; padding-top: 0; border-top: 0; font-size: 14px; }
+.td-reg .td-diff { margin: 10px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.td-reg .td-diff .acts { display: flex; gap: 6px; margin-left: auto; }
+.td-reg > p { margin: 8px 0 0; }

@@ -40,7 +40,7 @@ export function renderNav() {
   const icon = (d, w = 18) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   if (job?.regEdit) {
     const items = [['tankdata', 'Tank data record', VIEWS.find((v) => v[0] === 'tankdata')[2]], ['setup', 'Tank setup & layout', VIEWS.find((v) => v[0] === 'setup')[2]], ['map', 'Floor map', SEC.get('floor').icon], ['shell', 'Shell courses', SEC.get('shell').icon], ['nozzles', 'Nozzles', SEC.get('nozzles').icon], ['roofF', 'Fixed roof', SEC.get('froof').icon], ['roofL', 'Floating roof', SEC.get('flroof').icon], ['settle', 'Settlement set-up', SEC.get('settle').icon]];
-    $('#nav').innerHTML = `<button class="nav-btn" data-act="reg-done">${icon('M15 18l-6-6 6-6')}<span>Done — back to registry</span></button><div class="nav-group">Editing tank ${h(job.info.tankId || '')}</div>` +
+    $('#nav').innerHTML = `<button class="nav-btn" data-act="reg-done">${icon('M15 18l-6-6 6-6')}<span>${S.regReturn ? 'Done — back to the job' : 'Done — back to registry'}</span></button><div class="nav-group">Editing tank ${h(job.info.tankId || '')}</div>` +
       items.map(([id, label, d]) => `<button class="nav-btn${S.view === id ? ' active' : ''}" data-go="${id}">${icon(d)}<span>${label}</span></button>`).join('') +
       `<p class="nav-note">Readings entered here are not kept — the registry stores the tank, not inspection results.</p><div class="nav-foot">v${APP_VERSION}</div>`;
     return;

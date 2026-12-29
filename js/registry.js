@@ -107,7 +107,7 @@ export function jobFromTank(t, { scope, floorSrc = 'registry', last = null, copy
   Object.assign(j.info, rest);
   if (String(inspector).trim()) setPersonName(j, 'insp653', String(inspector).trim());
   if (last?.info?.reportNo && !j.tank.prevReport) j.tank.prevReport = [last.info.reportNo, last.info.inspDate].filter(Boolean).join(', ');
-  j.tankRef = t.id;
+  j.tankRef = t.id; j.tankSync = t.updated || Date.now(); // T3: when the job took the registry's tank data
   j.scope = scope && scope.length ? [...scope] : SECTIONS.map((s) => s.key);
   j.summary.scope = scopeText(j.scope);
   return migrate(j);
@@ -126,7 +126,8 @@ export function diffFromTank(job, t) {
   if (!t) return [];
   const a = staticFrom(job), b = staticFrom(migrate(applyTank(newJob(t.units || 'imperial'), t)));
   for (const x of [a, b]) delete x.tank.lastInternal; // set from the previous inspection's date, not a tank change
-  const parts = [['info', 'Identity'], ['tank', 'Tank details'], ['layout', 'Floor layout'], ['plates', 'Plate sizes / labels'], ['features', 'Floor features & patches'], ['nozzles', 'Nozzles'], ['shell', 'Shell courses'], ['roof', 'Roof'], ['settle', 'Settlement set-up']];
+  for (const x of [a, b]) { x.record = pick(x.tank, ['dd', 'ddm', 'hist', 'facts']); x.tank = omit(x.tank, ['dd', 'ddm', 'hist', 'facts']); }
+  const parts = [['info', 'Identity'], ['tank', 'Tank details'], ['record', 'Tank data record'], ['layout', 'Floor layout'], ['plates', 'Plate sizes / labels'], ['features', 'Floor features & patches'], ['nozzles', 'Nozzles'], ['shell', 'Shell courses'], ['roof', 'Roof'], ['settle', 'Settlement set-up']];
   const same = (x, y) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null);
   return parts.filter(([k]) => !same(a[k], b[k])).map(([, l]) => l);
 }

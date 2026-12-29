@@ -8,14 +8,15 @@ import { defineView, renderView } from '../app/nav.js';
 import { onAction, onChange } from '../app/actions.js';
 import { commit } from '../app/persist.js';
 import { getPath, setPath, uid } from '../model.js';
-import { $ } from '../ui.js';
+import { $, askConfirm, toast } from '../ui.js';
 import { fmt, inVal } from '../units.js';
 import { esc as h } from '../util.js';
 import { SRC_OPTS } from '../sources.js';
 import {
   TANK_FIELDS, FIELD_CATEGORIES, FIELD, FACTS, LISTS, LIST_OPTIONS, isTankField, homeOf, kindOf, optionsOf, ruleOf, applies, fact,
-  statusOf, valueOf, completeness, tankCalc, QUANTITY, qShow, qStore, qUnit, qFmt
+  statusOf, valueOf, completeness, tankCalc, QUANTITY, qShow, qStore, qUnit, qFmt, PER_INSPECTION, recordDiff, takeRecord
 } from '../tankdata.js';
+import { isLocked } from '../app/revisions.js';
 
 export const TD_SRC = [...SRC_OPTS, ['datasheet', 'Data sheet / data book'], ['mtr', 'Mill test report'], ['owner', 'Owner records']];
 const TD = { filter: 'all' };
@@ -28,6 +29,11 @@ const LINKED = {
   'FLR-08': ['seal', 'Rim seal'], 'FLR-09': ['seal', 'Rim seal'], 'SET-10': ['settle', 'Settlement']
 };
 const LEN = new Set(['big', 'small', 't']);
+/** T3: a job linked to a registry tank on this device shows the tank's record read-only (edit it in the registry). */
+export const regTankOf = (j) => (j && !j.regEdit && j.tankRef ? S.tanks.find((t) => t.id === j.tankRef) || null : null);
+const isRO = () => !!regTankOf(S.job);
+const PER_INSP_PATHS = new Set([...PER_INSPECTION].map((id) => homeOf(FIELD.get(id)).at).filter(Boolean));
+const roOf = (f) => isRO() && !PER_INSPECTION.has(f.id);
 const blank = (v) => v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length);
 const link = (view, text) => `<button type="button" class="linkbtn" data-go="${view}">${h(text)}</button>`;
 
@@ -68,6 +74,7 @@ const ST_TXT = { ok: 'Entered', part: 'Some items', missing: 'Missing', nav: 'No
 /** Status controls: not available / N/A with the reason, and the source of the value. */
 function statusCtl(f, s) {
   const m = S.job.tank.ddm?.[f.id] || {};
+  if (roOf(f)) { const src = TD_SRC.find(([k]) => k && k === m.src)?.[1]; return m.why || src ? `<span class="td-st small muted">${h(m.why || src)}</span>` : ''; }
   return `<span class="td-st"><select data-tdm="st" data-fid="${f.id}" title="Mark the field"><option value="">Mark as…</option><option value="nav"${m.st === 'nav' ? ' selected' : ''}>Not available</option><option value="na"${m.st === 'na' ? ' selected' : ''}>N/A</option></select>
     ${m.st ? `<input data-tdm="why" data-fid="${f.id}" value="${h(m.why || '')}" placeholder="Reason" autocomplete="off">` : `<select data-tdm="src" data-fid="${f.id}" title="Where the value came from">${TD_SRC.map(([k, l]) => `<option value="${k}"${(m.src || '') === k ? ' selected' : ''}>${k ? h(l) : 'Source'}</option>`).join('')}</select>`}</span>`;
 }
@@ -76,6 +83,7 @@ function fieldRow(f, s, C) {
   const hm = homeOf(f), r = ruleOf(f), a = applies(S.job, f);
   let ctl;
   if ((hm.calc || hm.derived) && !blank(valueOf(S.job, f, C))) ctl = `<span class="td-ro">${showVal(valueOf(S.job, f, C), kindOf(f))}</span> <small class="muted">calculated</small>`;
+  else if (a === undefined && roOf(f)) ctl = `<span class="td-ask muted">${h(f.cond)}? Not answered yet — answer it in the registry (<b>Edit tank data</b>).</span>`;
   else if (a === undefined && r.ask && !r.fact && !r.any && !r.all) {
     ctl = `<span class="td-ask">${h(f.cond)}? <button class="btn sm" data-act="td-applies" data-fid="${f.id}" data-v="yes">Yes</button><button class="btn sm" data-act="td-applies" data-fid="${f.id}" data-v="no">No</button></span>`;
   } else if (a === undefined) {
@@ -83,8 +91,9 @@ function fieldRow(f, s, C) {
     ctl = `<span class="td-ask muted">Answer <b>${h(FACTS[fk]?.label || f.cond)}</b> under Tank characteristics.</span>`;
   } else if (hm.calc || hm.derived) ctl = `<span class="td-ro">${showVal(valueOf(S.job, f, C), kindOf(f))}</span>${s === 'later' ? ' <small class="muted">worked out from the inspection</small>' : ' <small class="muted">calculated</small>'}`;
   else if (LINKED[f.id]) ctl = `<span class="td-ro">${showVal(valueOf(S.job, f, C), kindOf(f))}</span> ${link(...LINKED[f.id])}`;
+  else if (roOf(f)) ctl = `<span class="td-ro">${showVal(valueOf(S.job, f, C), kindOf(f))}</span>`;
   else ctl = input(f, hm.at, getPath(S.job, hm.at));
-  const answered = S.job.tank.ddm?.[f.id]?.applies !== undefined && r.ask && !r.fact;
+  const answered = S.job.tank.ddm?.[f.id]?.applies !== undefined && r.ask && !r.fact && !roOf(f);
   return `<div class="td-row st-${s}" id="td-${f.id}">
     <div class="td-l">${badge(f)}<span class="td-lab">${h(f.label)}</span>${info(f)}${answered ? `<button class="linkbtn small" data-act="td-applies" data-fid="${f.id}" data-v="">change</button>` : ''}</div>
     <div class="td-c">${ctl}</div>
@@ -99,7 +108,7 @@ function itemTable(kind, fields, C) {
   const head = cols.map((f) => `<th>${badge(f)} ${h(f.label)}${info(f)}</th>`).join('');
   const rows = items.map((it, i) => `<tr><th>${kind === 'course' ? `Course ${i + 1}` : h(it.mark || `Nozzle ${i + 1}`)}</th>${cols.map((f) => {
     const hm = homeOf(f);
-    if (!hm.dd) { const v = valueOf(j, f, C)[i]; return `<td class="td-ro">${showVal(v, kindOf(f))}</td>`; }
+    if (!hm.dd || roOf(f)) { const v = valueOf(j, f, C)[i]; return `<td class="td-ro">${showVal(v, kindOf(f))}</td>`; }
     return `<td>${input(f, null, it.dd?.[hm[kind]], `data-ti="${kind}" data-iid="${it.id}" data-key="${hm[kind]}" data-fid="${f.id}"`)}</td>`;
   }).join('')}</tr>`).join('');
   const marks = cols.filter((f) => homeOf(f).dd).map((f) => { const s = statusOf(j, f, C); return `<span class="td-mark">${h(f.label)}: <span class="cchip td-s-${s}">${ST_TXT[s]}</span> ${statusCtl(f, s)}</span>`; }).join('');
@@ -109,6 +118,11 @@ function itemTable(kind, fields, C) {
 
 function histTable(key, C) {
   const L = LISTS[key], j = S.job, rows = j.tank.hist?.[key] || [], fs = L.fields.map((id) => FIELD.get(id));
+  if (isRO()) {
+    const head = `<th>Date</th>${L.to ? '<th>To</th>' : ''}${fs.map((f) => `<th>${badge(f)} ${h(f.label)}${info(f)}</th>`).join('')}`;
+    const body = rows.map((r) => `<tr><td>${h(r.date || '—')}</td>${L.to ? `<td>${h(r.to || '—')}</td>` : ''}${fs.map((f) => `<td>${showVal(r[f.key], kindOf(f))}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${fs.length + 2}" class="empty">None recorded.</td></tr>`;
+    return `<h4 class="td-h4">${h(L.label)}</h4><div class="tblwrap"><table class="grid small td-tbl"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  }
   const head = `<th>Date</th>${L.to ? '<th>To</th>' : ''}${fs.map((f) => `<th>${badge(f)} ${h(f.label)}${info(f)}</th>`).join('')}<th></th>`;
   const body = rows.map((r) => `<tr><td><input data-th="${key}" data-rid="${r.id}" data-key="date" value="${h(r.date || '')}" placeholder="YYYY-MM-DD" autocomplete="off"></td>${L.to ? `<td><input data-th="${key}" data-rid="${r.id}" data-key="to" value="${h(r.to || '')}" placeholder="YYYY-MM-DD" autocomplete="off"></td>` : ''}${fs.map((f) => `<td>${input(f, null, r[f.key], `data-th="${key}" data-rid="${r.id}" data-key="${f.key}" data-fid="${f.id}"`)}</td>`).join('')}<td><button class="btn sm icon ghost danger" aria-label="Remove" data-act="td-hist-del" data-list="${key}" data-rid="${r.id}">✕</button></td></tr>`).join('')
     || `<tr><td colspan="${fs.length + 3}" class="empty">None recorded.</td></tr>`;
@@ -123,7 +137,7 @@ function factsCard() {
   const asks = Object.entries(FACTS).filter(([, F]) => F.ask);
   return `<section class="card" id="td-facts"><h2>Tank characteristics</h2><p class="muted small">These decide which conditional fields apply. Most come from the tank data itself; answer the rest once.</p>
     ${derived.length ? `<p class="small"><b>From the tank data:</b> ${derived.map((x) => `<span class="cchip ok">${h(x)}</span>`).join(' ')}</p>` : ''}
-    <div class="td-facts">${asks.map(([k, F]) => { const d = F.from && F.from(j), a = j.tank.facts?.[k]; return `<label class="fld"><span class="lbl">${h(F.label)}</span><span class="ctl">${d ? '<b>Yes</b> <small class="muted">(from the tank data)</small>' : `<select data-tfact="${k}"><option value=""${a === undefined ? ' selected' : ''}>Not answered</option><option value="yes"${a === true ? ' selected' : ''}>Yes</option><option value="no"${a === false ? ' selected' : ''}>No</option></select>`}</span></label>`; }).join('')}</div></section>`;
+    <div class="td-facts">${asks.map(([k, F]) => { const d = F.from && F.from(j), a = j.tank.facts?.[k]; return `<label class="fld"><span class="lbl">${h(F.label)}</span><span class="ctl">${d ? '<b>Yes</b> <small class="muted">(from the tank data)</small>' : isRO() ? `<b>${a === true ? 'Yes' : a === false ? 'No' : '<span class="muted">Not answered</span>'}</b>` : `<select data-tfact="${k}"><option value=""${a === undefined ? ' selected' : ''}>Not answered</option><option value="yes"${a === true ? ' selected' : ''}>Yes</option><option value="no"${a === false ? ' selected' : ''}>No</option></select>`}</span></label>`; }).join('')}</div></section>`;
 }
 
 function viewTankData() {
@@ -154,8 +168,9 @@ function viewTankData() {
     return `<section class="card td-cat" id="tdc-${FIELD_CATEGORIES.indexOf(c.cat)}"><div class="sp-head"><h2>${h(c.cat)}</h2><span class="td-prog"><span>Required ${c.reqDone} / ${c.req}</span><i><b style="width:${pct(c.reqDone, c.req)}%"></b></i>${c.ask.length ? `<span class="muted">${c.ask.length} to answer</span>` : ''}</span></div>${body}</section>`;
   }).join('') || '<div class="card empty">Nothing to show with this filter.</div>';
   const chip = (k, l, n) => `<button class="btn sm${TD.filter === k ? ' primary' : ''}" data-act="td-filter" data-v="${k}">${l}${n != null ? ` <em>${n}</em>` : ''}</button>`;
-  const who = j.regEdit ? `the registry record of <b>${h(j.info.tankId || 'this tank')}</b>` : `this job's copy of the tank data${j.tankRef ? ' (from the registry)' : ''}`;
-  return `<div class="page wide td-page"><div class="page-head"><div><h1>Tank data</h1><p class="muted">Design data, service data and history of the tank, by the categories of the tank data requirements. Editing ${who}.</p></div></div>
+  const who = j.regEdit ? `Editing the registry record of <b>${h(j.info.tankId || 'this tank')}</b>.` : isRO() ? 'This job’s copy of the registry record: edit the tank’s data in the registry, then this job takes it.' : 'Editing this job’s own copy of the tank data.';
+  return `<div class="page wide td-page"><div class="page-head"><div><h1>Tank data</h1><p class="muted">Design data, service data and history of the tank, by the categories of the tank data requirements. ${who}</p></div></div>
+    ${j.regEdit ? '' : regCard(j)}
     <section class="card td-sum"><div class="td-big"><b>${T.reqDone}</b> of <b>${T.req}</b> required fields done${T.ask.length ? ` · <b>${T.ask.length}</b> to answer` : ''} · ${T.done} of ${T.shown} fields shown entered or marked</div>
       <div class="td-bar"><b style="width:${pct(T.reqDone, T.req)}%"></b></div>
       <div class="acts">${chip('all', 'All')}${chip('missing', 'Required missing', T.missing.length)}${chip('ask', 'To answer', T.ask.length)}${chip('noRec', 'Hide recommended')}</div>
@@ -163,6 +178,24 @@ function viewTankData() {
     <div class="td-wrap"><nav class="td-navs">${nav}</nav><div class="td-main">${factsCard()}${cats}</div></div></div>`;
 }
 defineView('tankdata', viewTankData);
+
+/** T3: the job's link to its registry tank — edit the tank there, take its record, or update it from this job. */
+function regCard(j) {
+  const t = regTankOf(j), locked = isLocked(j);
+  if (!j.tankRef) return `<section class="card td-reg"><div class="reg-link"><span>This job is not linked to a tank in the registry, so its tank data is edited here. Add the tank to the registry to keep its data for the next inspection.</span><span class="acts">${locked ? '' : '<button class="btn sm" data-act="reg-from-job">Add this tank to the registry</button>'}</span></div></section>`;
+  if (!t) return `<section class="card td-reg"><div class="reg-link"><span class="muted">The registry tank this job came from is not on this device, so its tank data is edited here.</span><span class="acts">${locked ? '' : '<button class="btn sm" data-act="reg-update">Add to registry from this job</button>'}</span></div></section>`;
+  const diff = recordDiff(j, t), newer = (t.updated || 0) > (j.tankSync || 0);
+  const list = diff.slice(0, 6).join(', ') + (diff.length > 6 ? ` and ${diff.length - 6} more` : '');
+  const when = t.updated ? new Date(t.updated).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '';
+  const state = !diff.length ? '<span class="cchip ok">Matches the registry</span>'
+    : locked ? `<span class="cchip warn">The registry differs: ${h(list)}</span> <span class="small muted">This job is Complete and keeps the tank data it was issued with.</span>` : '';
+  const callout = !diff.length || locked ? ''
+      : `<div class="callout warn small td-diff">${newer ? `<b>The registry’s tank data changed</b> (${h(when)}) since this job took its copy` : '<b>This job’s copy differs from the registry</b>'}: ${h(list)}.
+        <span class="acts"><button class="btn sm primary" data-act="td-take">Take the registry’s tank data</button><button class="btn sm" data-act="reg-update">Update registry from this job</button></span></div>`;
+  return `<section class="card td-reg"><div class="reg-link"><span>From the registry: <b>${h(t.info?.tankId || 'tank')}</b> ${state}</span>
+    <span class="acts"><button class="btn sm${diff.length ? '' : ' primary'}" data-act="td-edit-reg" data-id="${t.id}">Edit tank data</button></span></div>${callout}
+    <p class="small muted">Per-inspection values (product, specific gravity, fill height, operating temperature, last internal inspection) are this job’s own and stay editable here.</p></section>`;
+}
 
 export function refreshTankData() { setTimeout(() => { const m = $('#main'); if (m && S.view === 'tankdata') rerenderKeep(m, viewTankData()); }, 0); }
 
@@ -185,25 +218,30 @@ const done = () => { commit(); refreshTankData(); };
 onChange([
   { order: 171, when: (el) => el.matches('[data-tp]'), run: (el) => {
     const p = el.dataset.tp, v = value(el);
+    if (isRO() && !PER_INSP_PATHS.has(p)) return refreshTankData();
     setPath(S.job, p, v);
     if (p === 'tank.dd.cp_present') S.job.tank.cp = !!v && !/^none/i.test(v); // keep the floor calculation's CP switch in step
     done();
   } },
   { order: 172, when: (el) => el.matches('[data-ti]'), run: (el) => {
+    if (isRO()) return refreshTankData();
     const list = el.dataset.ti === 'course' ? S.job.shell.courses : S.job.nozzles, it = list.find((x) => x.id === el.dataset.iid); if (!it) return;
     it.dd = { ...(it.dd || {}), [el.dataset.key]: value(el) }; done();
   } },
   { order: 173, when: (el) => el.matches('[data-th]'), run: (el) => {
+    if (isRO()) return refreshTankData();
     const r = (S.job.tank.hist[el.dataset.th] || []).find((x) => x.id === el.dataset.rid); if (!r) return;
     r[el.dataset.key] = el.dataset.key === 'date' || el.dataset.key === 'to' ? el.value.trim() : value(el); done();
   } },
   { order: 174, when: (el) => el.matches('[data-tdm]'), run: (el) => {
+    if (isRO() && !PER_INSPECTION.has(el.dataset.fid)) return refreshTankData();
     const m = ddm(el.dataset.fid), k = el.dataset.tdm, v = el.value.trim();
     if (k === 'st') { if (v) m.st = v; else { delete m.st; delete m.why; } }
     else if (v) m[k] = v; else delete m[k];
     done();
   } },
   { order: 175, when: (el) => el.matches('[data-tfact]'), run: (el) => {
+    if (isRO()) return refreshTankData();
     const t = S.job.tank; t.facts = t.facts || {};
     if (el.value === 'yes') t.facts[el.dataset.tfact] = true; else if (el.value === 'no') t.facts[el.dataset.tfact] = false; else delete t.facts[el.dataset.tfact];
     done();
@@ -211,10 +249,16 @@ onChange([
 ]);
 
 onAction({
+  'td-take': async () => {
+    const j = S.job, t = regTankOf(j); if (!t || isLocked(j)) return;
+    const diff = recordDiff(j, t); if (!diff.length) return toast('This job already has the registry’s tank data.');
+    if (!(await askConfirm(`Take the registry’s tank data for ${t.info?.tankId || 'this tank'} into this job?\n\nChanges: ${diff.slice(0, 12).join(', ')}${diff.length > 12 ? ` and ${diff.length - 12} more` : ''}.\n\nThis job’s per-inspection values and readings are kept.`, { ok: 'Take the registry’s data' }))) return;
+    takeRecord(j, t); commit(); renderView(); toast('Tank data taken from the registry.');
+  },
   'td-filter': (el) => { TD.filter = el.dataset.v; renderView(); },
-  'td-applies': (el) => { const m = ddm(el.dataset.fid); if (el.dataset.v === 'yes') m.applies = true; else if (el.dataset.v === 'no') m.applies = false; else delete m.applies; done(); },
-  'td-hist-add': (el) => { const t = S.job.tank, k = el.dataset.list; t.hist = t.hist || {}; (t.hist[k] = t.hist[k] || []).push({ id: uid(), date: '' }); done(); },
-  'td-hist-del': (el) => { const t = S.job.tank, k = el.dataset.list; t.hist[k] = (t.hist[k] || []).filter((r) => r.id !== el.dataset.rid); done(); }
+  'td-applies': (el) => { if (isRO()) return; const m = ddm(el.dataset.fid); if (el.dataset.v === 'yes') m.applies = true; else if (el.dataset.v === 'no') m.applies = false; else delete m.applies; done(); },
+  'td-hist-add': (el) => { if (isRO()) return; const t = S.job.tank, k = el.dataset.list; t.hist = t.hist || {}; (t.hist[k] = t.hist[k] || []).push({ id: uid(), date: '' }); done(); },
+  'td-hist-del': (el) => { if (isRO()) return; const t = S.job.tank, k = el.dataset.list; t.hist[k] = (t.hist[k] || []).filter((r) => r.id !== el.dataset.rid); done(); }
 });
 
 /** Completeness of a registry tank or a job, for cards and the New job picker. */

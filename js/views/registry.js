@@ -14,8 +14,10 @@ import { hasFixed, hasFloating, ROOF_TYPES } from '../roof.js';
 import { $, askConfirm, toast } from '../ui.js';
 import { fmt } from '../units.js';
 import { esc as h } from '../util.js';
-import { createJob } from './jobs.js';
-import { tankCompleteness } from './tankdata.js';
+import { createJob, openJob } from './jobs.js';
+import { regTankOf, tankCompleteness } from './tankdata.js';
+import { recordDiff, takeRecord } from '../tankdata.js';
+import { isLocked } from '../app/revisions.js';
 // Tanks entered once; each inspection starts from a copy of the tank's data.
 
 /** All inspections of a tank: jobs on this device plus job files in the linked folder. */
@@ -204,7 +206,24 @@ onAction({
   'nj-tank': async (el) => { $('#dlg').close(); return newInspectionDlg(el.dataset.id); },
   'nj-new-tank': async () => { $('#dlg').close(); const t = await addTank(); await openTankEdit(t.id, 'tankdata'); toast('New tank: enter its data, then Done — back to registry → New inspection.'); },
   'reg-done': async (el, id, e, act) => {
-    { if (!(await leaveJobOk())) return; S.job = null; S.photos = []; recompute(); go('reg'); return; }
+    if (!(await leaveJobOk())) return;
+    const back = S.regReturn; S.regReturn = null;
+    S.job = null; S.photos = []; recompute();
+    if (!back || !S.jobs.some((j) => j.id === back.id)) { go('reg'); return; }
+    // T3: editing the tank from a job goes back to the job, which takes the new data if it had the registry's before
+    await loadTanks(); await openJob(back.id, 'tankdata');
+    const j = S.job, t = regTankOf(j); if (!j || !t) return;
+    const diff = recordDiff(j, t);
+    if (!diff.length) { if (j.tankSync !== t.updated && !isLocked(j)) { j.tankSync = t.updated; commit(); } return; }
+    if (back.clean && !isLocked(j)) { takeRecord(j, t); commit(); renderView(); toast(`This job now has the registry’s tank data (${diff.length} field${diff.length === 1 ? '' : 's'} updated).`); }
+    else toast('The registry’s tank data differs from this job’s copy: see the card at the top of Tank data.');
+  },
+  // T3: from a job's Tank data page — edit the registry tank, then come back to the job
+  'td-edit-reg': async (el) => {
+    const j = S.job, t = S.tanks.find((x) => x.id === el.dataset.id); if (!j || !t) return;
+    S.regReturn = { id: j.id, clean: !recordDiff(j, t).length };
+    await openTankEdit(t.id, 'tankdata');
+    if (!S.job?.regEdit) S.regReturn = null;
   },
   'reg-insp': async (el, id, e, act) => {
     return newInspectionDlg(id);
