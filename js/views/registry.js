@@ -15,6 +15,7 @@ import { $, askConfirm, toast } from '../ui.js';
 import { fmt } from '../units.js';
 import { esc as h } from '../util.js';
 import { createJob } from './jobs.js';
+import { tankCompleteness } from './tankdata.js';
 // Tanks entered once; each inspection starts from a copy of the tank's data.
 
 /** All inspections of a tank: jobs on this device plus job files in the linked folder. */
@@ -26,6 +27,12 @@ function tankInspections(tid) {
 }
 /** Jobs with a tank ID that are not yet linked to the registry. */
 const unlinkedJobs = () => S.jobs.filter((j) => !j.tankRef && (j.info?.tankId || '').trim() && !S.tanks.some((t) => t.id === j.tankRef));
+/** Tank data completeness chip (T2): required fields done, and fields still to answer. */
+export function compChip(t) {
+  const c = tankCompleteness(t); if (!c) return '';
+  const cls = c.reqDone >= c.req ? 'ok' : c.reqDone >= c.req * 0.6 ? 'warn' : 'bad';
+  return `<span class="cchip ${cls}" title="Tank data: required fields entered or marked N/A / not available${c.ask.length ? `; ${c.ask.length} conditions to answer` : ''}">Tank data ${c.reqDone}/${c.req}${c.ask.length ? ` · ${c.ask.length} to answer` : ''}</span>`;
+}
 
 function viewReg() {
   const R = S.reg, q = R.q.trim().toLowerCase(), today = todayISO();
@@ -43,7 +50,7 @@ function viewReg() {
     const facts = [t.tank?.diameter ? `Ø ${fmt(T.diameter, 'big', t)}` : 'Diameter not set', T.bottomType, t.layout?.annular ? 'annular ring' : '', t.roof?.type && t.roof.type !== 'none' ? roofTxt(t) : '', (t.shell?.courses || []).length ? `${t.shell.courses.length} courses` : '', (t.nozzles || []).length ? `${t.nozzles.length} nozzles` : '', T.yearBuilt ? `built ${T.yearBuilt}` : ''].filter(Boolean).join(' · ');
     const insRows = ins.map((r) => `<tr><td>${r.inspDate ? fmtD(r.inspDate) : r.planned ? 'Planned ' + fmtD(r.planned) : '—'}</td><td>${h(r.reportNo)}</td><td class="small">${h(r.scope ? scopeText(r.scope) : 'Full')}</td><td><span class="stg st-${r.stage}">${h(STAGE_LABEL[r.stage] || '')}</span>${r.due && r.due < today && r.stage !== 'complete' ? ' <small class="bad">overdue</small>' : ''}</td><td class="small">${h(r.condition)}</td><td class="n">${r.open || '—'}</td><td class="small muted">${r.where === 'folder' ? 'Folder' : 'Device'}</td><td><button class="btn sm" data-act="dash-open" data-id="${r.id}">Open</button></td></tr>`).join('');
     return `<div class="tank-card">
-      <div class="tk-head"><div><b class="tk-id">${h(t.info?.tankId || 'Unnamed tank')}</b>${t.info?.location ? ` <span class="muted small">${h(t.info.location)}</span>` : ''}<div class="muted small">${h(facts)}</div></div>
+      <div class="tk-head"><div><b class="tk-id">${h(t.info?.tankId || 'Unnamed tank')}</b> ${compChip(t)}${t.info?.location ? ` <span class="muted small">${h(t.info.location)}</span>` : ''}<div class="muted small">${h(facts)}</div></div>
         <div class="acts"><button class="btn sm primary" data-act="reg-insp" data-id="${t.id}">New inspection</button><button class="btn sm" data-act="reg-edit" data-id="${t.id}">Edit tank data</button>
         <details class="menu"><summary class="btn sm ghost icon" title="More">⋯</summary><div class="menu-pop right"><button data-act="reg-dup" data-id="${t.id}">Duplicate tank (same design)</button><button data-act="reg-del" data-id="${t.id}" class="danger-txt">Delete from registry</button></div></details></div></div>
       <button class="tk-ins-toggle" data-act="reg-toggle" data-id="${t.id}">${open ? '▾' : '▸'} ${ins.length ? `${ins.length} inspection${ins.length > 1 ? 's' : ''} · last ${last.inspDate ? fmtD(last.inspDate) : last.planned ? 'planned ' + fmtD(last.planned) : 'not dated'} · <span class="stg st-${last.stage}">${h(STAGE_LABEL[last.stage] || '')}</span>` : 'No inspections yet'}</button>
@@ -77,8 +84,8 @@ async function addTank(fromJob = null) {
 }
 
 /** Link every unlinked job to a tank record (one per client + site + tank ID). */
-async function buildRegistry() {
-  const un = unlinkedJobs(); if (!un.length) return;
+async function buildRegistry({ quiet = false, skipQuick = false, only = null } = {}) {
+  const un = unlinkedJobs().filter((j) => (!skipQuick || !j.quick) && (!only || only.has(j.id))); if (!un.length) return { made: 0, linked: 0 };
   const byKey = new Map();
   for (const j of un) { const k = normKey(j.info.client, j.info.site, j.info.tankId); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(j); }
   let made = 0, linked = 0;
@@ -90,8 +97,38 @@ async function buildRegistry() {
     }
     for (const j of js) { const full = await db.getJob(j.id); full.tankRef = t.id; await db.putJob(full); if (S.job?.id === j.id) S.job.tankRef = t.id; linked++; }
   }
-  await loadJobs(); await loadTanks(); renderView();
-  toast(`${made} tank${made === 1 ? '' : 's'} added, ${linked} job${linked === 1 ? '' : 's'} linked.`);
+  await loadJobs(); await loadTanks();
+  if (!quiet) { renderView(); toast(`${made} tank${made === 1 ? '' : 's'} added, ${linked} job${linked === 1 ? '' : 's'} linked.`); }
+  return { made, linked };
+}
+
+/** New job (T2): choose the tank first. Quick start tools stay on the Dashboard for jobs without a tank. */
+function newJobDlg() {
+  const dlg = $('#dlg'), list = S.tanks.slice().sort((a, b) => [a.info?.client, a.info?.site, a.info?.tankId].join('|').localeCompare([b.info?.client, b.info?.site, b.info?.tankId].join('|')));
+  const rows = (q) => list.filter((t) => !q || [t.info?.client, t.info?.site, t.info?.tankId, t.info?.location].join(' ').toLowerCase().includes(q))
+    .map((t) => `<tr><td><b>${h(t.info?.tankId || 'Unnamed tank')}</b><br><small class="muted">${h([t.info?.client, t.info?.site].filter(Boolean).join(' · '))}</small></td><td>${t.tank?.diameter ? fmt(t.tank.diameter, 'big', t) : '—'}</td><td>${compChip(t)}</td><td><button class="btn sm primary" data-act="nj-tank" data-id="${t.id}">Start inspection</button></td></tr>`).join('')
+    || `<tr><td colspan="4" class="empty">${list.length ? 'No tank matches.' : 'No tanks in the registry yet.'}</td></tr>`;
+  $('#dlgBody').innerHTML = `<div class="nj-dlg"><div class="ed-head"><h2>New job — which tank?</h2><button aria-label="Close" type="button" class="btn sm ghost" data-nj="close">✕</button></div>
+    <p class="muted small">Every job starts from a tank in the registry, so its design data is entered once. Add the tank first if it isn't listed. (Quick start on the Dashboard is still there for one-off jobs without a tank.)</p>
+    <div class="dash-tools"><input type="search" id="njQ" placeholder="Search client, site, tank…" autocomplete="off"><button class="btn primary" data-act="nj-new-tank">+ New tank</button></div>
+    <div class="tblwrap nj-list"><table class="grid small"><thead><tr><th>Tank</th><th>Diameter</th><th>Data</th><th></th></tr></thead><tbody id="njRows">${rows('')}</tbody></table></div></div>`;
+  $('#njQ', dlg).oninput = (e) => { $('#njRows', dlg).innerHTML = rows(e.target.value.trim().toLowerCase()); };
+  dlg.querySelector('[data-nj="close"]').onclick = () => dlg.close();
+  dlg.showModal(); $('#njQ', dlg).focus();
+}
+
+/**
+ * Once per device (v3.54, the tank-first workflow): give every existing full job with a tank ID a registry tank,
+ * as Build registry from jobs does. Quick start jobs are left as they are. `only`: the ids of the jobs on the device at
+ * start-up (it runs after the upgrade baseline, a moment later; a job imported meanwhile is not an existing job).
+ */
+export async function autoBuildRegistry(only = null) {
+  if (await db.getMeta('tankAuto')) return;
+  const n = unlinkedJobs().filter((j) => !j.quick && (!only || only.has(j.id))).length;
+  let made = 0;
+  if (n) { const r = await buildRegistry({ quiet: true, skipQuick: true, only }); made = r.made; if (r.made) toast(`${r.made} tank${r.made === 1 ? '' : 's'} added to the Tank registry from your existing jobs (${r.linked} job${r.linked === 1 ? '' : 's'} linked).`); }
+  await db.setMeta('tankAuto', Date.now());
+  return made;
 }
 
 /** Dialog: start an inspection of a registry tank. */
@@ -106,6 +143,7 @@ async function newInspectionDlg(tid) {
   $('#dlgBody').innerHTML = `<form class="ni-dlg" method="dialog">
     <div class="ed-head"><h2>New inspection — ${h(t.info?.tankId || 'tank')}</h2><button aria-label="Close" type="button" class="btn sm ghost" data-ni="close">✕</button></div>
     <p class="muted small">${h([t.info?.client, t.info?.site].filter(Boolean).join(' · '))}</p>
+    ${(() => { const c = tankCompleteness(t); return c && (c.reqDone < c.req || c.ask.length) ? `<div class="callout warn small">Tank data: ${c.reqDone} of ${c.req} required fields done${c.ask.length ? `, ${c.ask.length} conditions to answer` : ''}. The job can start; missing data prints as <i>Not available</i>. <button type="button" class="btn sm" data-ni="data">Open tank data</button></div>` : ''; })()}
     <h3>Scope</h3><div class="ni-scope">${SCOPE.map(([k, l]) => `<label class="chk"><input type="checkbox" name="scope" value="${k}" ${sug.has(k) ? 'checked' : ''}><span><b>${l}</b><small class="muted"> ${SCOPE_HINT[k] || ''}</small></span></label>`).join('')}</div>
     <h3>Floor layout</h3><div class="ni-floor">
       <label class="chk"><input type="radio" name="floor" value="last" ${last ? 'checked' : 'disabled'}><span><b>As found at the last inspection</b><small class="muted"> ${last ? `${h(lastTxt)} — includes plate corrections and patches recorded then` : 'no earlier inspection on this device'}</small></span></label>
@@ -128,6 +166,7 @@ async function newInspectionDlg(tid) {
   form.onclick = async (e) => {
     const b = e.target.closest('[data-ni]'); if (!b) return;
     if (b.dataset.ni === 'close') { dlg.close(); return; }
+    if (b.dataset.ni === 'data') { dlg.close(); return openTankEdit(t.id, 'tankdata'); }
     const fd = new FormData(form), scope = fd.getAll('scope');
     if (!scope.length) { const er = $('.ni-err', form); er.textContent = 'Pick at least one item for the scope.'; er.hidden = false; return; }
     const j = jobFromTank(t, { scope, floorSrc: fd.get('floor') || 'registry', last, copyEquip: fd.get('equip') === 'on', info: { reportNo: fd.get('reportNo') || '', workOrder: fd.get('workOrder') || '', inspector: fd.get('inspector') || '', product: fd.get('product') || '' } });
@@ -155,11 +194,15 @@ defineView('reg', viewReg, afterReg);
 
 onAction({
   'reg-new': async (el, id, e, act) => {
-    { const t = await addTank(); return openTankEdit(t.id); }
+    { const t = await addTank(); return openTankEdit(t.id, 'tankdata'); }
   },
   'reg-edit': async (el, id, e, act) => {
-    return openTankEdit(id);
+    return openTankEdit(id, 'tankdata');
   },
+  // T2: New job starts from a tank — pick one from the registry, or add the tank first
+  'job-new': async () => newJobDlg(),
+  'nj-tank': async (el) => { $('#dlg').close(); return newInspectionDlg(el.dataset.id); },
+  'nj-new-tank': async () => { $('#dlg').close(); const t = await addTank(); await openTankEdit(t.id, 'tankdata'); toast('New tank: enter its data, then Done — back to registry → New inspection.'); },
   'reg-done': async (el, id, e, act) => {
     { if (!(await leaveJobOk())) return; S.job = null; S.photos = []; recompute(); go('reg'); return; }
   },

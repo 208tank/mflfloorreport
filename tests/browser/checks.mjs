@@ -604,7 +604,7 @@ export default {
     const page = await appPage(browser, url, { demo: false });
     await page.evaluate(() => { navigator.storage.estimate = async () => ({ usage: 850, quota: 1000 }); });
     await page.evaluate(() => window.tfi.go('jobs'));
-    await page.click('[data-act="job-new"]');
+    await page.click('[data-act="job-demo"]');
     await page.waitForTimeout(300);
     assert.match(await page.textContent('#toast'), /85 % full/);
     await page.evaluate(() => window.tfi.go('jobs'));
@@ -874,10 +874,15 @@ export default {
     await pre.evaluate(seedV3, { ...demo, schema: 3 }); const before = await pre.evaluate(dumpStores);
     await pre.close();
     const page = await appPage(browser, url, { demo: false, ctx });
-    await page.evaluate(async () => { const { db } = await import('./js/db.js'); for (let i = 0; i < 150 && !(await db.getMeta('baseline:v4')); i++) await new Promise((r) => setTimeout(r, 100)); });
+    await page.evaluate(async () => { const { db } = await import('./js/db.js'); for (let i = 0; i < 150 && !(await db.getMeta('baseline:v4') && await db.getMeta('tankAuto')); i++) await new Promise((r) => setTimeout(r, 100)); });
     const after = await page.evaluate(dumpStores);
     assert.equal(after.version, 4);
-    for (const s of ['jobs', 'photos', 'tanks', 'cards']) assert.deepEqual(after[s], before[s], `${s} changed during the upgrade`);
+    assert.deepEqual(after.photos, before.photos, 'photos changed during the upgrade');
+    // v3.54: the first start of the tank-first version links each job (and its card) to a registry tank (tankRef), nothing else
+    const unlink = (js) => js.map(({ tankRef: _t, ...j }) => j);
+    for (const s of ['jobs', 'cards']) assert.deepEqual(unlink(after[s]), before[s], `${s} changed during the upgrade`);
+    assert.ok(after.jobs.every((j) => after.tanks.some((t) => t.id === j.tankRef)), 'every job is linked to a registry tank');
+    for (const t of before.tanks) assert.deepEqual(after.tanks.find((x) => x.id === t.id), t, 'tanks changed during the upgrade');
     assert.deepEqual(after.newStores, ['audit', 'imports', 'revisions']);
     const dbLog = after.migrations.filter((m) => m.kind === 'db');
     assert.deepEqual(dbLog.map((m) => [m.from, m.to]), [[3, 4]]);
@@ -914,7 +919,9 @@ export default {
       return { revs: revs.map((x) => [x.n, x.reason, x.note, x.schema, x.job]), jobLog: log.filter((m) => m.kind === 'job' && m.jobId === 'demo-a').map((m) => [m.from, m.to]), storedSchema: stored.schema };
     });
     assert.deepEqual(r.revs.map((x) => x.slice(0, 4)), [[1, 'migration', 'Baseline at upgrade to the data integrity version', 1], [2, 'migration', 'Before migration from schema 1 to 13', 1]]);
-    assert.deepEqual(r.revs[1][4], before.jobs.find((j) => j.id === 'demo-a'), 'the revision holds the job exactly as stored before the migration');
+    // the job as stored before the migration; the only addition is the registry link made at the first start of v3.54
+    const { tankRef: _ref, ...asStored } = r.revs[1][4];
+    assert.deepEqual(asStored, before.jobs.find((j) => j.id === 'demo-a'), 'the revision holds the job exactly as stored before the migration');
     assert.deepEqual(r.jobLog, [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 11], [11, 12], [12, 13]]);
     assert.equal(r.storedSchema, 13);
     // opening it again adds no revision and no log entry
@@ -2654,6 +2661,59 @@ export default {
     await page.context().close();
   },
 
+
+  async 'tank data T2: tank first — registry tank data editor, New job picker, existing jobs get their tanks'({ browser, url, appPage }) {
+    const page = await appPage(browser, url);
+    // existing jobs get their tanks once per device
+    const auto = await page.evaluate(async () => {
+      const { db } = await import('./js/db.js'), { autoBuildRegistry } = await import('./js/views/registry.js');
+      await db.setMeta('tankAuto', null); await autoBuildRegistry();
+      const n1 = (await db.allTanks()).length; await autoBuildRegistry();
+      const jobs = await db.allJobs();
+      return { n1, n2: (await db.allTanks()).length, linked: jobs.filter((j) => j.tankRef).length, at: !!(await db.getMeta('tankAuto')) };
+    });
+    assert.deepEqual(auto, { n1: 1, n2: 1, linked: 1, at: true });
+    await page.evaluate(() => window.tfi.go('reg')); await page.waitForSelector('[data-act="reg-edit"]');
+    assert.match(await page.textContent('#main'), /Tank data \d+\/\d+/);
+    // the registry's Edit opens the tank data record
+    await page.click('[data-act="reg-edit"]'); await page.waitForSelector('.td-page');
+    const reqDone = async () => +(await page.textContent('.td-page .card b')).trim();
+    const before = await reqDone();
+    await page.fill('[data-tp="tank.dd.drawing_nos"]', 'D-101 rev 3'); await page.press('[data-tp="tank.dd.drawing_nos"]', 'Tab');
+    await page.waitForTimeout(150);
+    await page.fill('#td-SVC-06 input[data-tk="temp"]', '150'); await page.press('#td-SVC-06 input[data-tk="temp"]', 'Tab');
+    await page.waitForTimeout(150);
+    await page.selectOption('#td-FDN-09 select[data-tk="yn"]', 'no'); await page.waitForTimeout(150);
+    await page.selectOption('#td-COD-05 [data-tdm="st"]', 'nav'); await page.waitForTimeout(150);
+    await page.fill('#td-COD-05 [data-tdm="why"]', 'Owner to confirm'); await page.press('#td-COD-05 [data-tdm="why"]', 'Tab'); await page.waitForTimeout(150);
+    await page.selectOption('[data-tfact="seismic"]', 'yes'); await page.waitForTimeout(150);
+    await page.click('#td-IDN-12 [data-act="td-applies"][data-v="yes"]'); await page.waitForTimeout(150);
+    await page.click('[data-act="td-hist-add"][data-list="hydro"]'); await page.waitForTimeout(150);
+    await page.fill('[data-th="hydro"][data-key="date"]', '2019-05-02'); await page.press('[data-th="hydro"][data-key="date"]', 'Tab'); await page.waitForTimeout(150);
+    assert.ok(await reqDone() >= before + 3, `required done ${before} → ${await reqDone()}`);
+    assert.equal(await page.inputValue('#td-SVC-06 input[data-tk="temp"]'), '150');
+    // the filter chips narrow the page to what is left
+    await page.click('[data-act="td-filter"][data-v="missing"]'); await page.waitForTimeout(150);
+    assert.equal(await page.$('#td-IDN-11'), null);
+    await page.click('[data-act="td-filter"][data-v="all"]');
+    await page.click('[data-act="reg-done"]'); await page.waitForTimeout(400);
+    const t = await page.evaluate(async () => (await (await import('./js/db.js')).db.allTanks())[0]);
+    assert.equal(t.tank.dd.drawing_nos, 'D-101 rev 3'); assert.ok(Math.abs(t.tank.dd.temp_max_design - 65.556) < 0.01, 'stored in °C: ' + t.tank.dd.temp_max_design);
+    assert.equal(t.tank.facts.seismic, true); assert.equal(t.tank.ddm['COD-05'].st, 'nav'); assert.equal(t.tank.ddm['COD-05'].why, 'Owner to confirm');
+    assert.equal(t.tank.ddm['IDN-12'].applies, true); assert.equal(t.tank.hist.hydro[0].date, '2019-05-02');
+    // New job asks which tank; Start inspection goes on to the New inspection dialog with the tank data warning
+    await page.evaluate(() => window.tfi.go('dash')); await page.waitForTimeout(200);
+    await page.click('[data-act="job-new"]'); await page.waitForSelector('[data-act="nj-tank"]');
+    await page.click('[data-act="nj-tank"]'); await page.waitForSelector('[data-ni="go"]');
+    assert.match(await page.textContent('#dlg'), /Tank data: \d+ of \d+ required fields done/);
+    await page.click('[data-ni="close"]'); await page.waitForTimeout(150);
+    // + New tank adds a registry tank and opens its tank data
+    await page.click('[data-act="job-new"]'); await page.waitForSelector('[data-act="nj-new-tank"]');
+    await page.click('[data-act="nj-new-tank"]'); await page.waitForSelector('.td-page');
+    assert.equal(await page.evaluate(async () => (await (await import('./js/db.js')).db.allTanks()).length), 2);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  },
 };
 
 /** In the page: create the v3.6.0 database (version 3) with two jobs, a photo, a tank and their cards. Returns the stores. */

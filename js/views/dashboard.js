@@ -82,7 +82,7 @@ function viewDash() {
       </tbody></table></div></section>`
     : `<div class="board">${STAGES.filter(([k]) => !D.stage || D.stage === k).map(([k, l]) => `<div class="bcol st-${k}" data-drop="${k}"><div class="bcol-h"><b>${l}</b><em>${by[k].length}</em></div>${by[k].map(card).join('') || '<p class="muted small bempty">Drag a tank here</p>'}</div>`).join('')}</div>`;
   return `<div class="page wide dash"><div class="page-head"><div><h1>Dashboard</h1><p class="muted">Every tank on this device and in the linked jobs folder, by stage. Drag a card to another column, or use its stage list. Stage changes are written to the job file in the folder so everyone sees them.</p></div>
-    <div class="acts"><button class="btn primary" data-act="job-new">New tank</button><button class="btn" data-act="job-open-file">Open job file…</button></div></div>
+    <div class="acts"><button class="btn primary" data-act="job-new">New job</button><button class="btn" data-act="job-open-file">Open job file…</button></div></div>
     ${quickStripHTML()}
     <div class="folderbar">${folderBar}</div>
     <div class="stiles">${tiles}</div>

@@ -14,7 +14,7 @@ import { HF_DEFAULTS, HF_LOGO_SIZES, HF_TOKENS, hfOf, hfPreview, hfVals } from '
 import { db, requestPersistence } from '../db.js';
 import { makeDemo } from '../demo.js';
 import { pendingSteps } from '../migrations.js';
-import { copyPhotos, migrate, migrationNotes, newJob, SCHEMA, uid } from '../model.js';
+import { copyPhotos, migrate, migrationNotes, SCHEMA, uid } from '../model.js';
 import { $, askConfirm, toast } from '../ui.js';
 import { esc as h } from '../util.js';
 import { backupCardHTML } from './backup.js';
@@ -111,9 +111,6 @@ export async function createJob(job, view = '') {
 defineView('jobs', viewJobs, afterJobs);
 
 onAction({
-  'job-new': async (el, id, e, act) => {
-    { const j = newJob(); return createJob(j); }
-  },
   'job-demo': async (el, id, e, act) => {
     { const j = makeDemo(); return createJob(j); }
   },

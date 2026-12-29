@@ -7,6 +7,25 @@ drawing, the API 653 bottom minimum remaining thickness (MRT) calculation, and a
 Plain HTML, CSS and JavaScript modules. No build step, no server, no external libraries — it runs
 from GitHub Pages and keeps working with no connection once opened.
 
+## Tank data record — T2: the tank data editor and tank-first New job (v3.54.0)
+
+- **Tank data** page (job menu, and *Tank data record* first in the registry editor): every tank field of the catalogue in
+  its 20 categories, with R / C / Rec badges, an *i* panel (use, typical source, units, clause references — numbers only),
+  a sticky category list with progress, and filters *Required missing*, *To answer* and *Hide recommended*.
+  Fields already kept elsewhere (code, bottom type, roof, seals, settlement…) show their value with a link to their page.
+  Per-course and per-nozzle fields are table columns; repair, hydrotest, product, evaluation and other histories are dated lists.
+- **Tank characteristics** card: facts worked out from the data (floating roof, annular plate, CP…) and the ones to answer
+  once (seismic, overflow, second bottom…). Other "if fitted / if evaluated" fields ask Yes / No on their own row.
+- Each field can be marked **Not available** or **N/A** with a reason, and given its **source** (nameplate, drawing, data sheet,
+  MTR, owner…). Calculated fields (floor area, courses, Sd / St) fill themselves; corrosion rates show *From the inspection*
+  and are not counted as missing.
+- **New job** (Dashboard and Jobs) now asks which tank: search the registry and *Start inspection*, or *+ New tank* (opens its
+  tank data). The New inspection dialog warns when required data is missing; it never blocks.
+- Existing full jobs are given registry tanks automatically, once per device. Quick start jobs are left alone.
+- The registry now keeps the shell material and joint, specific gravity, fill height, operating temperature and product;
+  a new inspection takes them from the tank record.
+- Registry cards show *Tank data done / required*.
+
 ## Tank data record — T1: the field catalogue and where each field is kept (v3.53.0, schema 13)
 
 First of the stages that make the tank the starting point: every tank is set up with its design data first, then
@@ -1774,6 +1793,7 @@ every limit is editable.
 | `js/guide.js`, `js/views/guide.js` | The user guide's text (kept current every release) and its screen |
 | `js/tankfields.js` | Tank data catalogue, generated from the user's workbook (T1) |
 | `js/tankdata.js` | Tank data record: where each catalogue field is kept, conditions, status and completeness (T1) |
+| `js/views/tankdata.js` | Tank data page: the tank data record editor (T2). |
 | `js/quantities.js` | Quantities stored in SI and shown in the job's units (T1) |
 | `js/smallcalc.js` | Small tank calculations: thickness and rates, intervals, planar tilt, edge settlement (S2) |
 | `js/report/frame.js` | Report frame: chapter order and switches, numbering, cover, document control, contents, value key, page set-up, running header and footer |

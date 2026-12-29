@@ -7,7 +7,7 @@
 // Text is written as HTML. [[view|Label]] becomes a button that opens that page when a job is open (plain bold text
 // otherwise). Keep sentences short and plain: this guide is shared with field crews.
 
-export const GUIDE_VERSION = '3.53.0';
+export const GUIDE_VERSION = '3.54.0';
 export const GUIDE_URL = 'https://208tank.github.io/mflfloorreport/';
 
 export const GUIDE = [
@@ -17,7 +17,7 @@ indications and UT readings on it, and the calculation, drawing and report build
 or without a connection once it has been opened.</p>
 <ol>
 <li>Open the app and link the team jobs folder.</li>
-<li>Start the job and build the tank and floor layout.</li>
+<li>Set up the tank once (its design data), then start the job from it and build the floor layout.</li>
 <li>Scan with MFL and drop each indication on the floor map.</li>
 <li>Prove up with UT / VT and record the floor UT readings.</li>
 <li>Hand the UT loader sheet to the technician and load it back.</li>
@@ -39,7 +39,11 @@ or without a connection once it has been opened.</p>
 
   { id: 'start-job', title: 'Step 2 — Start the job and build the floor', html: `
 <ol>
-<li>[[reg|Tank registry]] → the tank → <b>New inspection</b> (or <i>Add tank</i> the first time). Pick the <b>scope</b> (floor, shell, roofs, nozzles, foundation, settlement) and the floor layout to start from: <i>as found last time</i>, <i>registry layout</i> or <i>new floor</i>.</li>
+<li><b>The tank comes first.</b> <b>New job</b> (Dashboard or Jobs) asks <i>which tank?</i>: pick it from the [[reg|Tank registry]], or press <b>+ New tank</b> to add it. Jobs you already had were given their tanks automatically the first time this version opened.</li>
+<li><b>Tank data</b> ([[tankdata|Tank data]]; in the registry: <i>Edit tank data</i>): the tank's design data, service data and history, in the 23 categories of the tank data requirements. Each field shows <span class="td-b td-b-r">R</span> required, <span class="td-b td-b-c">C</span> conditional or <span class="td-b td-b-rec">Rec</span> recommended, and <b>i</b> tells you what it is used for, where to find it and its clause references.
+Answer the <b>Tank characteristics</b> once (seismic, overflow, second bottom …): conditional fields that don't apply are hidden, and "if fitted / if evaluated" fields ask Yes / No for themselves. Mark a field <b>Not available</b> (with the reason) or <b>N/A</b>, and pick its <b>source</b> (nameplate, drawing, data sheet, MTR …). Per-course and per-nozzle fields are table columns; repairs, hydrotests, product history and the like are dated lists.
+<b>Required missing</b> and <b>To answer</b> filter the page down to what is left; the card in the registry shows <i>Tank data 52/106</i>. Missing data doesn't stop a job — the report prints it as <i>Not available</i>.</li>
+<li>[[reg|Tank registry]] → the tank → <b>New inspection</b>. Pick the <b>scope</b> (floor, shell, roofs, nozzles, foundation, settlement) and the floor layout to start from: <i>as found last time</i>, <i>registry layout</i> or <i>new floor</i>. The dialog warns when required tank data is still missing.</li>
 <li>[[setup|Tank setup]]: client, site, report number, inspection date, units (ft/in or m/mm), diameter, bottom and annular nominal thickness, plate width / length, row direction and the <b>0° reference</b> (N, manway …). Under <i>Report</i>, choose the full API 653 report or the small tank report (small tanks then get the [[small|Small tank checklist]]).</li>
 <li>Pick the <b>layout method</b>: <i>Automatic grid</i> for standard floors, <i>Row by row</i> when the plates per row are known, <i>Plate by plate</i> for a measured floor, or <i>Free layout</i> when vertical and horizontal plates are mixed (bands of vertical plates with sketch plates stacked beside them, ragged ends, replaced sections). The preview updates as you type.</li>
 <li><b>Free layout</b>: it starts as a copy of the layout you had (indications stay put). On the [[map|Floor map]] press <b>Edit floor layout</b> — on a floor built any other way it asks once and switches it to the free layout for you.

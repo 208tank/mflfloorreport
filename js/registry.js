@@ -16,8 +16,10 @@ export const SCOPE_HINT = { floor: 'MFL scan, UT prove-up, plates', shell: 'Shel
 export const inScope = (job, key) => !Array.isArray(job?.scope) || job.scope.includes(key);
 export const scopeText = (keys) => SECTIONS.filter((s) => keys.includes(s.key)).map((s) => s.label).join(', ');
 
-/** Per-inspection fields — never kept in the registry. */
+/** Current service values: kept in the registry as the tank's current values (T2), and per inspection in each job,
+ *  where they can be changed; a job's own value wins when it has one. */
 const TANK_PER_INSP = ['sg', 'fillH', 'opTemp'];
+const setOnly = (o, keys) => Object.fromEntries(keys.filter((k) => o && o[k] != null && o[k] !== '').map((k) => [k, o[k]]));
 /** Plate fields that describe the plate itself (the rest — scan, UT min, notes — are readings). */
 const PLATE_GEOM = ['label', 'len', 'wid', 'orient', 'tNom', 'datumC'];
 const NOZZLE_READ = [...UT_CLOCK.map(([k]) => k), 'utx', 'utNotes', 'cond'];
@@ -37,12 +39,12 @@ export function staticFrom(job) {
   const R = job.roof || {}, St = job.settle || {}, Sh = job.shell || {};
   return {
     units: job.units || 'imperial',
-    info: pick(job.info || {}, ['client', 'owner', 'site', 'tankId', 'zeroRef']),
-    tank: clone(omit(job.tank, TANK_PER_INSP)),
+    info: pick(job.info || {}, ['client', 'owner', 'site', 'tankId', 'zeroRef', 'product']),
+    tank: clone(job.tank),
     ...floorFrom(job),
     nozzles: (job.nozzles || []).map((n) => clone(omit(n, NOZZLE_READ))),
     calc: clone(job.calc),
-    shell: clone(pick(Sh, ['courses', 'nLoc', 'start', 'zones', 'extraZ'])),
+    shell: clone(pick(Sh, ['courses', 'nLoc', 'start', 'zones', 'extraZ', 'matl', 'joint'])), // v3.54: material and joint are tank data
     roof: clone({
       type: R.type,
       fixed: R.fixed ? { ...omit(R.fixed, ['notes', 'pts']), pts: (R.fixed.pts || []).map((p) => omit(p, ['t', 'notes'])) } : undefined,
@@ -67,8 +69,8 @@ export function newTank(units = 'imperial') { const t = tankFromJob(newJob(units
 export function applyTank(j, t, { floor = null } = {}) {
   const b = newJob(t.units || 'imperial');
   j.units = t.units || j.units;
-  Object.assign(j.info, pick(t.info || {}, ['client', 'owner', 'site', 'tankId', 'zeroRef']));
-  j.tank = { ...b.tank, ...clone(t.tank), ...pick(j.tank, TANK_PER_INSP) };
+  Object.assign(j.info, pick(t.info || {}, ['client', 'owner', 'site', 'tankId', 'zeroRef', 'product']));
+  j.tank = { ...b.tank, ...clone(t.tank), ...setOnly(j.tank, TANK_PER_INSP) };
   const F = floor || floorFrom(t);
   j.layout = { ...b.layout, ...clone(F.layout) }; j.plates = clone(F.plates) || {}; j.features = clone(F.features) || [];
   j.nozzles = clone(t.nozzles || []);
@@ -97,8 +99,8 @@ export function jobFromTank(t, { scope, floorSrc = 'registry', last = null, copy
   applyTank(j, t, { floor });
   if (last) {
     if (copyEquip) { j.equip = clone(last.equip || {}); j.equipment = clone(last.equipment || []); }
-    j.info.product = last.info?.product || '';
-    for (const k of TANK_PER_INSP) if (last.tank?.[k] != null) j.tank[k] = last.tank[k];
+    j.info.product = j.info.product || last.info?.product || '';
+    for (const k of TANK_PER_INSP) if (last.tank?.[k] != null && j.tank[k] == null) j.tank[k] = last.tank[k]; // the tank's current value first
     j.tank.lastInternal = last.info?.inspDate || j.tank.lastInternal;
   }
   const { inspector = '', ...rest } = info;

@@ -13,6 +13,10 @@
 import { TANK_FIELDS, FIELD_CATEGORIES } from './tankfields.js';
 import { isRiveted } from './tables.js';
 import { QUANTITY, qFmt, qShow, qStore, qUnit } from './quantities.js';
+import { courseDesigns } from './design.js';
+import { jointOptions } from './tables.js';
+
+const jointLabel = (t, k) => (k ? jointOptions(t.tank?.code, t.tank?.edition).options.find((o) => o[0] === k)?.[1] || k : null);
 
 export { TANK_FIELDS, FIELD_CATEGORIES, QUANTITY, qFmt, qShow, qStore, qUnit };
 export const FIELD = new Map(TANK_FIELDS.map((f) => [f.id, f]));
@@ -34,9 +38,9 @@ export const HOMES = {
   'GEO-07': { at: 'tank.capacity', kind: 'text' }, 'GEO-09': { calc: 'floorArea', kind: 'area' }, 'GEO-10': { at: 'info.zeroRef', kind: 'text' },
   'SVC-01': { at: 'info.product' }, 'SVC-03': { at: 'tank.sg', kind: 'num' }, 'SVC-07': { at: 'tank.opTemp', kind: 'tempJob' },
   'SHL-01': { calc: 'nCourses', kind: 'int' }, 'SHL-02': { course: 'h', kind: 'big' }, 'SHL-03': { course: 't', key: 'tNom', kind: 't' },
-  'SHL-04': { course: 'matl', fallback: 'shell.matl', kind: 'text' }, 'SHL-05': { course: 'Y', kind: 'psi' }, 'SHL-06': { course: 'T', kind: 'psi' },
+  'SHL-04': { course: 'matl', fallback: 'shell.matl', kind: 'text' }, 'SHL-05': { course: 'Y', calcFallback: 'Y', kind: 'psi' }, 'SHL-06': { course: 'T', calcFallback: 'T', kind: 'psi' },
   'SHL-07': { calc: 'Sd', kind: 'psi' }, 'SHL-08': { calc: 'St', kind: 'psi' }, 'SHL-10': { course: 'E', calcFallback: 'Ej', kind: 'num' },
-  'SHL-11': { course: 'joint', fallback: 'shell.joint', kind: 'text' }, 'SHL-16': { calc: 'caFuture', kind: 't' },
+  'SHL-11': { course: 'joint', fallback: 'shell.joint', calcFallback: 'joint', kind: 'text' }, 'SHL-16': { calc: 'caFuture', kind: 't' },
   'BTM-01': { at: 'tank.tBottom', kind: 't' }, 'BTM-02': { at: 'tank.matFloor' }, 'BTM-04': { calc: 'layoutSet', kind: 'text' },
   'BTM-05': { at: 'tank.bottomType' }, 'BTM-10': { at: 'tank.projW', kind: 'small' }, 'BTM-11': { at: 'layout.annular', kind: 'yn' },
   'BTM-12': { at: 'tank.tAnnular', kind: 't' }, 'BTM-13': { at: 'layout.annW', kind: 'small' },
@@ -217,16 +221,33 @@ export function valueOf(t, f, calc = {}) {
   if (h.calc) return calc[h.calc] ?? null;
   if (h.derived) return calc[h.derived] ?? null;
   if (h.list) return (t.tank?.hist?.[h.list] || []).filter((r) => !blank(r[f.key]) || !blank(r.date));
-  if (h.course) return (t.shell?.courses || []).map((c) => (h.dd ? c.dd?.[h.course] : c[h.key || h.course]) ?? (h.fallback ? getP(t, h.fallback) : null) ?? (h.calcFallback ? calc.courses?.find((x) => x.id === c.id)?.[h.calcFallback] : null) ?? null);
+  if (h.course) return (t.shell?.courses || []).map((c) => (h.dd ? c.dd?.[h.course] : c[h.key || h.course]) ?? (h.fallback ? getP(t, h.fallback) || null : null) ?? (h.calcFallback ? calc.courses?.find((x) => x.id === c.id)?.[h.calcFallback] : null) ?? null);
   if (h.nozzle) return (t.nozzles || []).map((n) => (h.dd ? n.dd?.[h.nozzle] : n[h.nozzle]) ?? null);
   if (h.at) return getP(t, h.at) ?? null;
   return null;
 }
 
 /**
+ * Values the app works out for calc homes. a653: the job's API 653 floor result (S.calc), when there is one.
+ * Rates and previous inspections come from inspections, so a registry tank has none ('later').
+ */
+export function tankCalc(t, a653 = null) {
+  const D = +t.tank?.diameter, cd = (() => { try { return courseDesigns(t); } catch { return []; } })();
+  return {
+    floorArea: D > 0 ? (Math.PI * (D / 1000) ** 2) / 4 : null,
+    nCourses: (t.shell?.courses || []).length || null,
+    Sd: cd.length ? cd.map((c) => c.Sd) : null, St: cd.length ? cd.map((c) => c.St) : null,
+    courses: cd.map((c) => ({ id: c.id, Ej: c.Ej, Y: c.known || c.Y !== 30000 ? c.Y : null, T: c.known || c.T !== 55000 ? c.T : null, joint: jointLabel(t, c.jKey) })),
+    layoutSet: D > 0 ? 'Floor layout set (Tank setup / Floor map)' : null,
+    rateTop: a653 && !a653.noBasis ? a653.StPr ?? null : null, rateUnder: a653 && !a653.noBasis ? a653.UPr ?? null : null,
+    rateShell: null, caFuture: null, prevReadings: null, prevRecs: null
+  };
+}
+
+/**
  * Status of a tank field for a record: 'hidden' (condition does not apply), 'ask' (a fact or "applies?" to answer),
  * 'na', 'nav' (marked not applicable / not available), 'ok' (has a value; for per-item fields, every item),
- * 'part' (some items), 'missing'.
+ * 'part' (some items), 'missing', 'later' (worked out by the app once there are readings or earlier inspections).
  */
 export function statusOf(t, f, calc = {}) {
   const a = applies(t, f);
@@ -234,6 +255,7 @@ export function statusOf(t, f, calc = {}) {
   const m = t.tank?.ddm?.[f.id] || {};
   if (m.st === 'na' || m.st === 'nav') return m.st;
   const v = valueOf(t, f, calc), h = homeOf(f);
+  if ((h.calc || h.derived) && blank(v)) return 'later'; // worked out once there are readings / inspections
   if (h.course || h.nozzle) {
     if (!v.length) return a === undefined ? 'ask' : 'missing';
     const n = v.filter((x) => !blank(x)).length;
@@ -253,7 +275,7 @@ export function completeness(t, calc = {}) {
     const s = statusOf(t, f, calc), c = cats.get(f.cat);
     for (const x of [c, total]) {
       x.fields++;
-      if (s === 'hidden') continue;
+      if (s === 'hidden' || s === 'later') continue;
       x.shown++;
       const done = ['ok', 'na', 'nav'].includes(s);
       if (done) x.done++;

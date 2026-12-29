@@ -46,6 +46,8 @@ import './views/loaderpreview.js';
 import './views/guide.js';
 import './views/quick.js';
 import './views/freelayout.js';
+import { refreshTankData } from './views/tankdata.js';
+import { autoBuildRegistry } from './views/registry.js';
 
 /* Test hooks (window.tfi is used by the automated tests; window.__app is handy in the console). */
 window.tfi = { go: (v) => go(v), zoom: (x, y, r) => { S.mapCtl?.focus(x, y, r); drawMap(); }, job: () => S.job, commit: () => { commit(); renderView(); } }; // used by the automated tests
@@ -94,6 +96,7 @@ onChange([
     else if (S.view === 'tmin') refreshTmin();
     else if (S.view === 'tilt') refreshTilt();
     else if (S.view === 'small') { if (el.tagName === 'SELECT') renderView(); else refreshSmall(); } // S2: results follow the readings
+    else if (S.view === 'tankdata') refreshTankData();
     if (path === 'units') renderAll();
     return;
   }
@@ -138,8 +141,12 @@ function dbFailed(e) {
   }
   catch (e) { dbFailed(e); return; }
   await loadJobs(); await loadTanks(); await loadBackupState().catch(() => {});
+  const atStart = new Set(S.jobs.map((j) => j.id));
   await recoverAfterCrash().catch((e) => console.warn('Recovery check', e));
-  setTimeout(() => baselineRevisions().catch((e) => console.warn('Baseline revisions', e)).then(() => runIntegrity(false, true)).catch((e) => console.warn('Integrity check', e)), 1500);
+  // v3.54, tank-first: existing jobs get their registry tanks once — after the upgrade baseline, so it holds the jobs as they were
+  setTimeout(() => baselineRevisions().catch((e) => console.warn('Baseline revisions', e))
+    .then(() => autoBuildRegistry(atStart).then((made) => { if (made && ['reg', 'dash', 'jobs'].includes(S.view)) renderView(); }).catch((e) => console.warn('Registry from jobs', e)))
+    .then(() => runIntegrity(false, true)).catch((e) => console.warn('Integrity check', e)), 1500);
   setTimeout(() => autoBackupIfDue().catch((e) => console.warn('Automatic backup', e)).then(() => remindBackup()), 4000);
   const last = await db.getMeta('lastJob');
   if (last && S.jobs.some((j) => j.id === last)) await openJob(last, 'dash');

@@ -4,7 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { migrate, newJob, SCHEMA } from '../js/model.js';
-import { TANK_FIELDS, FIELD_CATEGORIES, FIELD, isTankField, homeOf, kindOf, optionsOf, ruleOf, CONDITIONS, FACTS, applies, statusOf, valueOf, completeness, LISTS, LIST_OF, migrateTankData, QUANTITY, qShow, qStore, qFmt } from '../js/tankdata.js';
+import { TANK_FIELDS, FIELD_CATEGORIES, FIELD, isTankField, homeOf, kindOf, optionsOf, ruleOf, CONDITIONS, FACTS, applies, statusOf, valueOf, completeness, LISTS, LIST_OF, migrateTankData, QUANTITY, qShow, qStore, qFmt, tankCalc } from '../js/tankdata.js';
+import { buildLayout } from '../js/geometry.js';
+import { api653 } from '../js/calc.js';
+import { jobFromTank } from '../js/registry.js';
 import { tankFromJob, applyTank, staticFrom } from '../js/registry.js';
 import { validateJobFile } from '../js/validate.js';
 import { diffJobs } from '../js/revdiff.js';
@@ -155,4 +158,34 @@ test('T1: validation and the revision compare cover the tank data record', async
   const b = structuredClone(j); b.tank.dd.wind_v = 160; b.tank.hist.hydro = [{ id: 'h1', date: '1998-05-01' }];
   const rows = diffJobs(j, b);
   assert.ok(rows.some((r) => /Tank data/.test(r.item + r.field + r.area)), JSON.stringify(rows));
+});
+
+test('T2: calculated values, and fields worked out from the inspection', () => {
+  const j = migrate(fixture('demo')), F = (id) => FIELD.get(id), C = tankCalc(j);
+  assert.ok(Math.abs(C.floorArea - Math.PI * (j.tank.diameter / 1000) ** 2 / 4) < 1e-9);
+  assert.equal(C.nCourses, j.shell.courses.length);
+  assert.equal(C.Sd.length, j.shell.courses.length); assert.ok(C.Sd.every((x) => x > 0));
+  assert.equal(statusOf(j, F('GEO-09'), C), 'ok'); assert.equal(statusOf(j, F('SHL-07'), C), 'ok');
+  // per-course Y / T and joint fall back to the material and the code's joint
+  assert.ok(valueOf(j, F('SHL-05'), C).every((y) => y > 0)); assert.ok(valueOf(j, F('SHL-11'), C).every((k) => !!k));
+  // rates need the job's floor evaluation: none for a registry tank, the calculation's for a job
+  assert.equal(statusOf(j, F('INS-07'), C), 'later');
+  const a = api653(j, buildLayout(j)), C2 = tankCalc(j, a);
+  assert.equal(valueOf(j, F('INS-08'), C2), a.UPr); assert.equal(valueOf(j, F('INS-07'), C2), a.StPr); assert.equal(statusOf(j, F('INS-07'), C2), 'ok');
+  // 'later' fields are not counted as missing
+  assert.ok(!completeness(j, C).total.missing.includes('INS-07'));
+});
+
+test('T2: the registry keeps the shell material and joint and the tank’s current service values', () => {
+  const j = migrate(fixture('demo'));
+  j.shell.matl = 'CSA G40.21 260W'; j.shell.joint = 'dbw'; j.tank.sg = 0.92; j.tank.fillH = 11000; j.info.product = 'Diesel';
+  const t = tankFromJob(j);
+  assert.equal(t.shell.matl, 'CSA G40.21 260W'); assert.equal(t.shell.joint, 'dbw');
+  assert.equal(t.tank.sg, 0.92); assert.equal(t.info.product, 'Diesel');
+  // a new job takes the tank's current values; a job's own value wins
+  const k = jobFromTank(t, { scope: ['floor'] });
+  assert.equal(k.tank.sg, 0.92); assert.equal(k.tank.fillH, 11000); assert.equal(k.info.product, 'Diesel'); assert.equal(k.shell.matl, 'CSA G40.21 260W');
+  const last = structuredClone(k); last.tank.sg = 1.1; last.info.product = 'Crude';
+  const k2 = jobFromTank(t, { scope: ['floor'], last });
+  assert.equal(k2.tank.sg, 0.92, 'the tank record first'); assert.equal(k2.info.product, 'Diesel');
 });
