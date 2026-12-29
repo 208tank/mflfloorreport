@@ -7,6 +7,29 @@ drawing, the API 653 bottom minimum remaining thickness (MRT) calculation, and a
 Plain HTML, CSS and JavaScript modules. No build step, no server, no external libraries — it runs
 from GitHub Pages and keeps working with no connection once opened.
 
+## Tank data record — T4: the report (v3.56.0)
+
+- **Appendix "Tank data record"** (`js/report/tankrec.js`; last in the appendix order; switchable under *Report sections
+  and layout*: on by default in the full report, off by default in the small tank and quick-start reports — one device
+  setting, `reportOpts.tankRecOther`, for those; listed in the contents by its title only): a summary (required fields recorded, marked not
+  available / not applicable, and how many print as *Not available*), the tank characteristics, then one section per
+  category: R / C / Rec, field, value (in the job's units; calculated values marked C) and source or status. Required and
+  applicable conditional fields with no value print as *Not available* (with the reason when marked); recommended fields
+  only when recorded; conditional fields that don't apply are left out. Per-course and per-nozzle fields print as
+  field × item tables (8 items a table); history lists as dated tables. Labels come from the catalogue; no standards text.
+- **Chapter 2** (Tank identification and design) points to the appendix with the required-field count.
+- **One source per design value**: the *Sources of design data* card on Tank setup now writes the source to the tank data
+  record (`tank.ddm[id].src`) for the ten design values that are catalogue fields, so it is the source the Tank data page
+  shows; chapter 2 reads it there first, then the older `tank.src` (`srcOf` in `js/sources.js`). Courses, materials, roof
+  and coating keep `tank.src`. Source options gain *Data sheet / data book*, *Mill test report* and *Owner records*.
+
+Print audit: the demo report is 60 Letter pages with the appendix, 53 without; the small tank test report 21 with it, 15
+without; no new orphans or split boxes. Report golden files changed only by additions (the appendix, its styles, its
+contents entry and the chapter 2 note):
+`report-content-diff.mjs` finds every earlier cell, paragraph and drawing. Checks: `tests/tankrec.test.mjs` (every
+applicable field printed once with the record's value or *Not available*; recommended empty fields and fields that
+don't apply left out; escaping; switching the appendix off); browser check "tank data T4".
+
 ## Tank data record — T3: the job side (v3.55.0)
 
 - **A job's tank data is the registry's.** On a job linked to a registry tank, the Tank data page shows the record
@@ -1809,7 +1832,8 @@ every limit is editable.
 | `js/guide.js`, `js/views/guide.js` | The user guide's text (kept current every release) and its screen |
 | `js/tankfields.js` | Tank data catalogue, generated from the user's workbook (T1) |
 | `js/tankdata.js` | Tank data record: where each catalogue field is kept, conditions, status and completeness (T1) |
-| `js/views/tankdata.js` | Tank data page: the tank data record editor (T2). |
+| `js/views/tankdata.js` | Tank data page: the tank data record editor (T2), the job's link to its registry tank (T3). |
+| `js/report/tankrec.js` | Report appendix: the tank data record (T4). |
 | `js/quantities.js` | Quantities stored in SI and shown in the job's units (T1) |
 | `js/smallcalc.js` | Small tank calculations: thickness and rates, intervals, planar tilt, edge settlement (S2) |
 | `js/report/frame.js` | Report frame: chapter order and switches, numbering, cover, document control, contents, value key, page set-up, running header and footer |

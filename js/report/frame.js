@@ -37,6 +37,7 @@ export const APPENDICES = [
   ['photolog', 'Photo log'],
   ['plates', 'Plate register'],
   ['floorphotos', 'Floor indication photographs'],
+  ['tankrec', 'Tank data record'], // T4
 ];
 /** Front matter, always in this order; each can be switched off. */
 export const FRONT = [['cover', 'Cover page'], ['control', 'Document control'], ['contents', 'Contents'], ['key', 'Value types and abbreviations']];
@@ -87,9 +88,9 @@ export function numbering() {
     chapter(no) { ch = String(no); s = 0; nt = 0; nf = 0; },
     get chapterNo() { return ch; },
     /** A numbered section heading (5.2 Indications). */
-    sub(title) {
+    sub(title, { toc: inToc = true } = {}) { // T4: the tank data record's many category sections stay out of the contents
       const no = `${ch}.${++s}`, id = 'sec-' + slug(no);
-      toc.push({ level: 2, no, title, id });
+      if (inToc) toc.push({ level: 2, no, title, id });
       return `<h3 class="rp-s" id="${id}"><span class="rp-no">${no}</span>${h(title)}</h3>`;
     },
     /** A numbered section with no visible heading (a drawing sheet shows its title in the title block): an anchor
@@ -106,9 +107,9 @@ export function numbering() {
       return { no, id };
     },
     /** A numbered table title, placed above the table. */
-    table(title) {
+    table(title, { toc: inToc = true } = {}) {
       const no = `${ch}-${++nt}`, id = 'tbl-' + slug(no);
-      tables.push({ no, title, id });
+      if (inToc) tables.push({ no, title, id });
       return `<div class="rp-tcap" id="${id}"><b>Table ${no}</b> ${h(title)}</div>`;
     },
     /** A numbered figure caption, placed below the figure. */

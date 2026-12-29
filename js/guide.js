@@ -7,7 +7,7 @@
 // Text is written as HTML. [[view|Label]] becomes a button that opens that page when a job is open (plain bold text
 // otherwise). Keep sentences short and plain: this guide is shared with field crews.
 
-export const GUIDE_VERSION = '3.55.0';
+export const GUIDE_VERSION = '3.56.0';
 export const GUIDE_URL = 'https://208tank.github.io/mflfloorreport/';
 
 export const GUIDE = [
@@ -180,6 +180,7 @@ make the §4.3.2 corroded-area evaluation for you.</p>` },
 <li><b>Floor plan layers</b>: the same switches for the printed floor drawing (all on by default).</li>
 <li><b>Indication list</b> (every report with a floor drawing — full, small tank and Floor map DWG): up to 22 indications are listed in the drawing's side panel; with more, or with <b>Separate indication table</b> ticked, they print in a table straight after the drawing (No., plate, X, Y, angle, MFL %, side, UT, VT pit, T-act and its basis, repair). When the report includes the API 653 evaluation, the locations the MRT calculation used are marked — bold rows with <i>RT</i>, <i>StPᵣ</i> or <i>UPᵣ</i> (◆ on the side-panel list, a diamond on the drawing) — repaired rows are shaded and any location left below MRT is flagged. <b>Separate table lists</b>: <i>All indications</i>, or <i>Proven-up and governing only</i> for big jobs (the complete list then prints in the indication register).</li>
 <li><b>Drawings</b>: landscape or portrait, on report paper or 11 × 17.</li>
+<li><b>Tank data record</b> (last appendix — on by default in the full report; in the small tank and quick-start reports it is off until you tick it): everything on the [[tankdata|Tank data]] page, by category — each field's value and source, or <i>Not available</i> (with the reason when one was given) for required and applicable conditional fields with no value; recommended fields only when recorded; conditional fields that don't apply are left out. Per-course and per-nozzle values print as tables, histories (repairs, hydrotests, product …) as dated lists. Chapter 2 says how many required fields are recorded. Untick it to leave the appendix out. The contents list it by its title only.</li>
 <li>Turn chapters and appendices on or off and change their order.</li>
 </ul>
 <p>Then <b>Print / Save PDF</b>. In the browser's print dialog pick <i>Save as PDF</i>, margins <i>Default</i>, and turn <b>off</b> the browser's <i>Headers and footers</i>: the report prints its own.</p>

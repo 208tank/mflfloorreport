@@ -3,6 +3,7 @@
 // API 653 Annex B the plan and cosine-fit figure; notes and sign-off) and 2 Calculation (the five-part layout).
 // Values come from smallcalc.js (tiltEval, edgeEvalSmall: the small-tank rules, hand-checked in S2) and settle.js
 // (settleCalc, hand-checked in R5). Clause numbers only: no standards text is reproduced.
+import { tankRecordApp, TANKREC_CSS } from './tankrec.js';
 import { assembleReport, layoutOf, numbering } from './frame.js';
 import { block, calcSettle, step } from './calcapp.js';
 import { SMALL_CSS } from './small.js';
@@ -99,8 +100,8 @@ export function buildTiltReport(job, company, opts = {}) {
   };
 
   const base = layoutOf(opts);
-  const LY = { ...base, front: base.front.map((f) => ({ ...f, on: false })), chapters: [{ id: 'results', title: 'Results', on: true }, { id: 'calc', title: 'Calculation', on: true }], appendices: [] };
-  return assembleReport({ job, company, opts, layout: LY, N, chapterBody: { results: resultsCh, calc: calcCh }, appendixBody: {}, extraCSS: SMALL_CSS + TILT_CSS, cls: 'rp-small rp-tmin', tocLists: false,
+  const LY = { ...base, front: base.front.map((f) => ({ ...f, on: false })), chapters: [{ id: 'results', title: 'Results', on: true }, { id: 'calc', title: 'Calculation', on: true }], appendices: opts.tankRecOther === true ? [{ id: 'tankrec', title: 'Tank data record', on: true }] : [] }; // T4: off by default in quick reports
+  return assembleReport({ job, company, opts, layout: LY, N, chapterBody: { results: resultsCh, calc: calcCh }, appendixBody: { tankrec: () => `<section>${tankRecordApp({ job, N, calc: null })}</section>` }, extraCSS: SMALL_CSS + TILT_CSS + TANKREC_CSS, cls: 'rp-small rp-tmin', tocLists: false,
     cover: { title: TILT_TITLE, sub: b === '653' ? 'API 653 Annex B' : b === '12r1' ? 'API 12R1 limits as entered' : 'Four-station planar method; API 653 §10.5.2.1' },
     footer: `<footer class="rp-foot">${job.rev ? `${h(I.tankId || '')} Rev ${job.rev} (${h(new Date(job.savedAt).toLocaleDateString())}). ` : ''}${h(company.footer || '')} Tilt and settlement evaluation (quick job); corrections ${h(CORRECTIONS)}.</footer>` });
 }

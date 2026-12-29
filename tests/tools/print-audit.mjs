@@ -10,19 +10,21 @@ import { readFileSync } from 'node:fs';
 import { serve, launch, appPage } from '../browser/lib.mjs';
 
 const args = process.argv.slice(2), file = args.find((a) => a.endsWith('.json')), out = args.find((a) => a.endsWith('.pdf')) || '/tmp/print-audit.pdf';
-if (!file) { console.error('usage: node tests/tools/print-audit.mjs <job.json> [out.pdf] [--a4] [--tabloid] [--portrait]'); process.exit(2); }
+if (!file) { console.error('usage: node tests/tools/print-audit.mjs <job.json> [out.pdf] [--a4] [--tabloid] [--portrait] [--off=a,b] [--tankrec-other]'); process.exit(2); }
 const raw = JSON.parse(readFileSync(file, 'utf8')), job = raw.job || raw;
 
 const { srv, url } = await serve(); const browser = await launch();
 const page = await appPage(browser, url, { demo: false });
 const errs = []; page.on('pageerror', (e) => errs.push(e.message));
 await page.setViewportSize({ width: 1280, height: 1000 });
-await page.evaluate(async ({ job, a4, tabloid, portrait }) => {
+const offArg = (args.find((a) => a.startsWith('--off=')) || '').slice(6).split(',').filter(Boolean);
+await page.evaluate(async ({ job, a4, tabloid, portrait, off, other }) => {
   const { migrate } = await import('./js/model.js'); const { createJob } = await import('./js/views/jobs.js'); const { S } = await import('./js/app/state.js');
   if (a4) S.company.pageSize = 'a4';
-  S.reportOpts.layout = { ...(S.reportOpts.layout || {}), drawPaper: tabloid ? 'tabloid' : 'report', drawOrient: portrait ? 'portrait' : 'landscape' };
+  S.reportOpts.layout = { ...(S.reportOpts.layout || {}), drawPaper: tabloid ? 'tabloid' : 'report', drawOrient: portrait ? 'portrait' : 'landscape', ...(off.length ? { off: ['plates', ...off] } : {}) };
+  if (other) S.reportOpts.tankRecOther = true; // T4: the tank data record in small tank and quick reports
   await createJob(migrate(job));
-}, { job, a4: args.includes('--a4'), tabloid: args.includes('--tabloid'), portrait: args.includes('--portrait') });
+}, { job, a4: args.includes('--a4'), tabloid: args.includes('--tabloid'), portrait: args.includes('--portrait'), off: offArg, other: args.includes('--tankrec-other') });
 await page.waitForFunction((id) => window.tfi.job()?.id === id && window.__app.view === 'map', job.id, { timeout: 120000 });
 await page.evaluate(() => window.tfi.go('report'));
 await page.waitForSelector('#reportRoot .report h2.rp-ch', { timeout: 120000 }); await page.waitForTimeout(800);

@@ -5,6 +5,7 @@
 // repairs, the §4.4.5 calculation in the five-part layout, then the sign-off). Without the tick nothing in it is an
 // evaluation: no repairs are listed, drawn or in the legend. Values come from calc.js api653 (hand-checked in R5).
 // Clause numbers only.
+import { tankRecordApp, TANKREC_CSS } from './tankrec.js';
 import { assembleReport, layoutOf, numbering, sheetHTML } from './frame.js';
 import { governingIds, indTableHTML, IND_CSS, listOnSheet, sheetNote, sideListHTML } from './indlist.js';
 import { calcFloor } from './calcapp.js';
@@ -78,8 +79,8 @@ export function buildFloorDwgReport(job, layout, calc, company, photos, opts = {
   };
 
   const chapters = [{ id: 'plan', title: 'Floor inspection', on: true }, ...(mrt ? [{ id: 'eval', title: 'API 653 floor evaluation', on: true }] : [])];
-  const LY = { ...base, front: base.front.map((f) => ({ ...f, on: false })), chapters, appendices: [] };
-  return assembleReport({ job, company, opts, layout: LY, N, chapterBody: { plan: planCh, eval: evalCh }, appendixBody: {}, extraCSS: SMALL_CSS + DWG_CSS + IND_CSS, cls: 'rp-small rp-tmin', tocLists: false,
+  const LY = { ...base, front: base.front.map((f) => ({ ...f, on: false })), chapters, appendices: opts.tankRecOther === true ? [{ id: 'tankrec', title: 'Tank data record', on: true }] : [] }; // T4: off by default in quick reports
+  return assembleReport({ job, company, opts, layout: LY, N, chapterBody: { plan: planCh, eval: evalCh }, appendixBody: { tankrec: () => `<section>${tankRecordApp({ job, N, calc })}</section>` }, extraCSS: SMALL_CSS + DWG_CSS + IND_CSS + TANKREC_CSS, cls: 'rp-small rp-tmin', tocLists: false,
     cover: { title: FLOOR_DWG_TITLE, sub: mrt ? 'MFL scan, UT / VT prove-up and API 653 §4.4.5 evaluation' : 'MFL scan and UT / VT prove-up' },
 footer: mrt ? `<footer class="rp-foot">${footText()}</footer>` : '' });
 }

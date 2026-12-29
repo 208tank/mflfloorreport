@@ -18,7 +18,7 @@ import {
 } from '../tankdata.js';
 import { isLocked } from '../app/revisions.js';
 
-export const TD_SRC = [...SRC_OPTS, ['datasheet', 'Data sheet / data book'], ['mtr', 'Mill test report'], ['owner', 'Owner records']];
+export const TD_SRC = SRC_OPTS;
 const TD = { filter: 'all' };
 const REQ_BADGE = { Required: ['R', 'Required'], Conditional: ['C', 'Conditional'], Recommended: ['Rec', 'Recommended'] };
 /** Fields kept by another screen's own editor: shown here with a link. */

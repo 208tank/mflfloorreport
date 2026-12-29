@@ -2485,7 +2485,7 @@ export default {
     await page.fill(`[data-pe="name"][data-id="${id}"]`, 'V. Isual'); await page.press(`[data-pe="name"][data-id="${id}"]`, 'Tab');
     await page.fill(`[data-pe="expiry"][data-id="${id}"]`, '2020-01-01'); await page.dispatchEvent(`[data-pe="expiry"][data-id="${id}"]`, 'change');
     // design source
-    await page.selectOption('[data-bind="tank.src.opTemp"]', 'assumed');
+    await page.selectOption('[data-bind="tank.ddm.SVC-07.src"]', 'assumed');
     // calibration: an on-site check on the UT instrument
     await go('equip');
     const eid = await page.evaluate(() => window.tfi.job().equipment.find((e) => e.type === 'ut').id);
@@ -2518,7 +2518,7 @@ export default {
     assert.match(txt, /Approved by · Signature and date|P\. Approver/);
     // saved in the job
     const j = await page.evaluate(() => window.tfi.job());
-    assert.equal(j.schema, 13); assert.equal(j.docctl.approvedBy, 'P. Approver'); assert.equal(j.tank.src.opTemp, 'assumed');
+    assert.equal(j.schema, 13); assert.equal(j.docctl.approvedBy, 'P. Approver'); assert.equal(j.tank.ddm['SVC-07'].src, 'assumed'); // v3.56: the source lives in the tank data record
     assert.ok(!('inspector' in j.info));
     assert.deepEqual(page.errors, []);
     await page.context().close();
@@ -2756,6 +2756,24 @@ export default {
     await page.evaluate(() => { window.tfi.job().tankRef = null; window.tfi.commit(); window.tfi.go('tankdata'); }); await page.waitForTimeout(300);
     assert.ok(await page.$('[data-tp="tank.dd.drawing_nos"]'));
     assert.match(await page.textContent('.td-reg'), /not linked to a tank in the registry/);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  },
+
+  async 'tank data T4: the report prints the tank data record appendix; it can be switched off'({ browser, url, appPage }) {
+    const page = await appPage(browser, url);
+    await page.evaluate(() => { const j = window.tfi.job(); j.tank.dd.drawing_nos = 'D-101 rev 3'; j.tank.ddm['COD-05'] = { st: 'nav', why: 'Owner to confirm' }; j.tank.ddm['GEO-01'] = { src: 'drawing' }; window.tfi.commit(); window.tfi.go('report'); });
+    await page.waitForSelector('#reportRoot #app-tankrec');
+    const app = await page.textContent('#reportRoot #app-tankrec');
+    assert.match(app, /Tank data record/); assert.match(app, /D-101 rev 3/); assert.match(app, /Not available — Owner to confirm/);
+    assert.match(app, /Tank characteristics/); assert.match(app, /Identification & nameplate/);
+    const ch2 = await page.textContent('#reportRoot #ch-tank');
+    assert.match(ch2, /appendix "Tank data record": \d+ of \d+ required fields recorded/);
+    // the source recorded on the Tank data page is the one chapter 2 prints
+    assert.match(ch2, /Diameter[^\n]*Drawing/);
+    await page.evaluate(() => document.querySelector('[data-act="rsec"][data-id="tankrec"]').click()); await page.waitForTimeout(400);
+    assert.equal(await page.$('#reportRoot #app-tankrec'), null);
+    assert.doesNotMatch(await page.textContent('#reportRoot #ch-tank'), /appendix "Tank data record"/);
     assert.deepEqual(page.errors, []);
     await page.context().close();
   },

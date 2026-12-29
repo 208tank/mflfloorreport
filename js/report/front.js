@@ -3,12 +3,13 @@
 // the calculations give them; nothing here draws a conclusion that was not entered. No browser APIs.
 import { calState, EQ_LABEL, EQ_TYPES, equipName, equipUse, useByMethod } from '../equipment.js';
 import { certState, ROLE_LABEL } from '../personnel.js';
-import { SRC_LABEL } from '../sources.js';
+import { SRC_LABEL, srcOf } from '../sources.js';
 import { allDefs, ENG_ASSESS, findings, SECTIONS, STATUS_TEXT } from '../sections.js';
 import { inScope } from '../registry.js';
 import { hasFixed, hasFloating, ROOF_TYPES } from '../roof.js';
 import { coursesWithElev, shellHeight } from '../shell.js';
 import { courseDesigns } from '../design.js';
+import { completeness, tankCalc } from '../tankdata.js';
 import { fmt } from '../units.js';
 import { escText as h, escText } from '../util.js';
 
@@ -63,8 +64,8 @@ export function execCh({ job, layout, calc, N }) {
 
 /* ---------------------------------------------------------------- tank identification and design --- */
 
-export function tankCh({ job, N }) {
-  const I = job.info || {}, T = job.tank || {}, src = T.src || {}, t = (mm) => fmt(mm, 't', job), big = (mm) => fmt(mm, 'big', job);
+export function tankCh({ job, N, recOn = false, calc = null }) {
+  const I = job.info || {}, T = job.tank || {}, t = (mm) => fmt(mm, 't', job), big = (mm) => fmt(mm, 'big', job);
   const kv = (rows) => `<table class="kv">${rows.filter(([, v]) => !blank(v)).map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>`;
   const courses = coursesWithElev(job), Hc = shellHeight(job);
   const designs = (() => { try { return courseDesigns(job); } catch { return []; } })();
@@ -74,7 +75,7 @@ export function tankCh({ job, N }) {
   const roofTxt = [ROOF_TYPES?.find?.(([k]) => k === roof.type)?.[1] || (roof.type && roof.type !== 'none' ? roof.type : 'None / not recorded'),
     hasFixed(job) ? [roof.fixed?.kind, roof.fixed?.support, roof.fixed?.tNom ? 'plate ' + t(roof.fixed.tNom) : ''].filter(Boolean).join(', ') : '',
     hasFloating(job) ? [roof.floating?.kind, roof.floating?.deckNom ? 'deck ' + t(roof.floating.deckNom) : ''].filter(Boolean).join(', ') : ''].filter(Boolean).join(' — ');
-  const S = (k) => (src[k] ? h(SRC_LABEL[src[k]] || src[k]) : '<span class="muted">Not stated</span>');
+  const S = (k) => { const v = srcOf(T, k); return v ? h(SRC_LABEL[v] || v) : '<span class="muted">Not stated</span>'; };
   const design = [
     ['code', 'Construction code', h([T.code, T.edition, T.supp].filter(Boolean).join(', ') || '—')],
     ['yearBuilt', 'Year built', h(T.yearBuilt || '—')],
@@ -100,6 +101,7 @@ export function tankCh({ job, N }) {
       ${design.map(([k, l, v]) => `<tr><td>${l}</td><td>${v}</td><td>${S(k)}</td></tr>`).join('')}
     </tbody></table>
     <p class="note">Source: nameplate, drawing, previous report, measured or assumed, as recorded for this job. "Not stated" — no source recorded; treat the value as unconfirmed.</p>
+    ${recOn ? (() => { const T = completeness(job, tankCalc(job, calc)).total; return `<p class="note">The complete tank data record — design data, service data and history by category — is in the appendix "Tank data record": ${T.reqDone} of ${T.req} required fields recorded; required fields with no value print there as <i>Not available</i>.</p>`; })() : ''}
   </section>`;
 }
 

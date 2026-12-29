@@ -2,6 +2,7 @@
 // a page header instead of a cover, 1 Results (job and tank, shell courses, other components, intervals, notes and
 // sign-off) and 2 Calculation (the five-part layout of the calculation appendices: inputs, assumptions, references,
 // working, result). Every value comes from js/tmin.js. Clause numbers only: no standards text is reproduced.
+import { tankRecordApp, TANKREC_CSS } from './tankrec.js';
 import { assembleReport, layoutOf, numbering } from './frame.js';
 import { block, step } from './calcapp.js';
 import { SMALL_CSS } from './small.js';
@@ -154,8 +155,8 @@ export function buildTminReport(job, company, opts = {}) {
   };
 
   const base = layoutOf(opts);
-  const LY = { ...base, front: base.front.map((f) => ({ ...f, on: false })), chapters: [{ id: 'results', title: 'Results', on: true }, { id: 'calc', title: 'Calculation', on: true }], appendices: [] };
-  return assembleReport({ job, company, opts, layout: LY, N, chapterBody: { results: resultsCh, calc: calcCh }, appendixBody: {}, extraCSS: SMALL_CSS + TMIN_CSS, cls: 'rp-small rp-tmin', tocLists: false,
+  const LY = { ...base, front: base.front.map((f) => ({ ...f, on: false })), chapters: [{ id: 'results', title: 'Results', on: true }, { id: 'calc', title: 'Calculation', on: true }], appendices: opts.tankRecOther === true ? [{ id: 'tankrec', title: 'Tank data record', on: true }] : [] }; // T4: off by default in quick reports
+  return assembleReport({ job, company, opts, layout: LY, N, chapterBody: { results: resultsCh, calc: calcCh }, appendixBody: { tankrec: () => `<section>${tankRecordApp({ job, N, calc: null })}</section>` }, extraCSS: SMALL_CSS + TMIN_CSS + TANKREC_CSS, cls: 'rp-small rp-tmin', tocLists: false,
     cover: { title: TMIN_TITLE, sub: 'API 653 §4.3.3 and §6.3' },
     footer: `<footer class="rp-foot">${job.rev ? `${h(I.tankId || '')} Rev ${job.rev} (${h(new Date(job.savedAt).toLocaleDateString())}). ` : ''}${h(company.footer || '')} t-min and remaining life calculation (quick job). API 653 §4.3.3 shell t-min, §6.3 intervals; corrections ${h(CORRECTIONS)}.</footer>` });
 }

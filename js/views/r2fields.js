@@ -8,7 +8,7 @@ import { onAction, onChange } from '../app/actions.js';
 import { commit } from '../app/persist.js';
 import { calState, EQ_LABEL, equipName } from '../equipment.js';
 import { certState, CERTS, newPerson, ROLES } from '../personnel.js';
-import { SRC_FIELDS, SRC_OPTS } from '../sources.js';
+import { SRC_FIELDS, SRC_OPTS, srcPath } from '../sources.js';
 import { patchList } from '../patches.js';
 import { repairUnits, REPAIR_STATUSES } from '../report/floor.js';
 import { $, askConfirm } from '../ui.js';
@@ -67,7 +67,7 @@ export function calibrationCardHTML() {
 export function sourcesCardHTML() {
   return `<section class="card"><h2>Sources of design data</h2>
     <p class="muted small">Where each design value came from. The report prints the source beside the value; a value with no source is printed as not stated.</p>
-    <div class="fgrid src-grid">${SRC_FIELDS.map(([k, l]) => field(l, 'tank.src.' + k, 'sel', { options: SRC_OPTS })).join('')}</div></section>`;
+    <div class="fgrid src-grid">${SRC_FIELDS.map(([k, l]) => field(l, srcPath(k), 'sel', { options: SRC_OPTS })).join('')}</div></section>`;
 }
 
 /* ------------------------------------------------------------- scope, limitations, assessment --- */

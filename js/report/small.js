@@ -5,6 +5,7 @@
 // supporting tables, and follow-up and sign-off; appendices as needed (S4). Built in the full report's frame (cover,
 // document control with the contents on one page, header and footer). Values come from js/smallcalc.js.
 // Clause numbers only: no standards text is reproduced.
+import { tankRecordApp, TANKREC_CSS } from './tankrec.js';
 import { assembleReport, layoutOf, numbering, sheetHTML, legendList, swatch } from './frame.js';
 import { block, step, calcFloor } from './calcapp.js';
 import { smallCalc, rlText } from '../smallcalc.js';
@@ -26,7 +27,7 @@ import { fmtHTML, hasFormat } from '../textfmt.js';
 
 /** Chapters of the small report, in the template's order. */
 /** Appendices of the small report (each printed only when it has content). */
-export const SMALL_APPENDICES = [['photos', 'Photographs'], ['ut', 'NDE — UT thickness'], ['mfl', 'NDE — MFL floor inspection'], ['calc', 'Calculations — thickness, intervals and settlement'], ['calcfloor', 'Calculation — floor minimum remaining thickness (API 653 §4.4.5)']];
+export const SMALL_APPENDICES = [['photos', 'Photographs'], ['ut', 'NDE — UT thickness'], ['mfl', 'NDE — MFL floor inspection'], ['calc', 'Calculations — thickness, intervals and settlement'], ['calcfloor', 'Calculation — floor minimum remaining thickness (API 653 §4.4.5)'], ['tankrec', 'Tank data record']];
 
 /** Shell and nozzle UT plan: the shell circle viewed from above, the UT stations with their minimum reading, and the
  *  nozzles at their angle (clockwise from 0° at the top). Scaled to a 200-unit box. */
@@ -271,9 +272,9 @@ export function buildSmallReport(job, layout, calc, company, photos, opts = {}, 
   const chapterBody = { summary: summaryCh, ext: extCh, int: intCh, insul: insulCh, follow: followCh };
   const base = layoutOf(opts);
   // front matter: cover, then document control and contents together on one page; no value key (no marks in the body)
-  const LY = { ...base, front: base.front.filter((f) => f.id !== 'key'), chapters: SMALL_CHAPTERS.map(([id, title]) => ({ id, title, on: true })), appendices: SMALL_APPENDICES.map(([id, title]) => ({ id, title, on: !(opts.layout?.off || []).includes('small-' + id) })) };
-  const appendixBody = { photos: photosApp, ut: utApp, mfl: mflApp, calc: calcApp, calcfloor: floorCalcApp };
-  return assembleReport({ job, company, opts, layout: LY, N, chapterBody, appendixBody, extraCSS: SMALL_CSS + IND_CSS, cls: 'rp-small', tocLists: false,
+  const LY = { ...base, front: base.front.filter((f) => f.id !== 'key'), chapters: SMALL_CHAPTERS.map(([id, title]) => ({ id, title, on: true })), appendices: SMALL_APPENDICES.map(([id, title]) => ({ id, title, on: id === 'tankrec' ? opts.tankRecOther === true : !(opts.layout?.off || []).includes('small-' + id) })) }; // T4: the tank data record is off by default here
+  const appendixBody = { photos: photosApp, ut: utApp, mfl: mflApp, calc: calcApp, calcfloor: floorCalcApp, tankrec: () => `<section>${tankRecordApp({ job, N, calc })}</section>` };
+  return assembleReport({ job, company, opts, layout: LY, N, chapterBody, appendixBody, extraCSS: SMALL_CSS + IND_CSS + TANKREC_CSS, cls: 'rp-small', tocLists: false,
     cover: { title: titleOf(job), sub: R.intervals.basis === '12r1' ? 'API 12R1 / API 653' : 'API 653' },
     footer: `<footer class="rp-foot">${job.rev ? `${h(I.tankId || '')} Rev ${job.rev} (${h(new Date(job.savedAt).toLocaleDateString())}). ` : ''}${h(company.footer || '')} Small tank report. Calculations per API 653 (§4.4.5 floor, §4.3.3 shell, §6.3 and §6.4 intervals) with corrections ${h(CORRECTIONS)}${S.basis.settle === '12r1' || S.basis.intervals === '12r1' ? '; API 12R1 values as entered by the inspector' : ''}; verify limits against the editions in force.</footer>` });
 }

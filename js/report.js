@@ -16,6 +16,7 @@ import { patchList, patchOf } from './patches.js';
 import { itemFloor, tankAngle, zeroAt, refCornerName, datumName, orientName } from './geometry.js';
 import { inScope } from './registry.js';
 import { escText as h } from './util.js';
+import { tankRecordApp, TANKREC_CSS } from './report/tankrec.js';
 import { assembleReport, layoutOf, legendList, numbering, sheetHTML, swatch } from './report/frame.js';
 import { governingIds, indTableHTML, IND_CSS, listOnSheet, sheetNote, sideListHTML } from './report/indlist.js';
 import { assessBox, execCh, personnelCh, remMark, resultBox, scopeCh, tankCh, vm } from './report/front.js';
@@ -366,7 +367,7 @@ ${c.arcs?.arcs?.length && (!c.valid || c.oopOk === false) ? `<h3 class="rp-h3">B
     return out.join('');
   })() : '');
 
-  const ctx = { job, layout, calc, N, opts, patches };
+  const ctx = { job, layout, calc, N, opts, patches, recOn: !!LY.appendices.find((a) => a.id === 'tankrec')?.on };
   const chapterBody = {
     exec: () => execCh(ctx), tank: () => tankCh(ctx), scope: () => scopeCh(ctx), personnel: () => personnelCh(ctx), floor: floorCh, shell: shellCh, roof: roofCh,
     nozzles: () => (inScope(job, 'nozzles') && (job.nozzles || []).length ? nozCh() : ''),
@@ -384,8 +385,9 @@ ${c.arcs?.arcs?.length && (!c.valid || c.oopOk === false) ? `<h3 class="rp-h3">B
     calcroof: () => ((inScope(job, 'froof') && hasFixed(job)) || (inScope(job, 'flroof') && hasFloating(job)) ? `<section>${calcRoof(ctx)}</section>` : ''),
     calcseal: () => (inScope(job, 'flroof') && hasFloating(job) ? (() => { const x = calcSeal(ctx); return x ? `<section>${x}</section>` : ''; })() : ''),
     settlework: () => (later.settlework ? `<section>${calcSettle({ job, N, c: settleCalc(job), working: app('settlework') })}</section>` : ''),
-    shellrd: app('shellrd'), roofrd: app('roofrd'), photolog: photoLog, floorinds: () => (inScope(job, 'floor') && inds.length ? indRegister() : ''), plates: () => (inScope(job, 'floor') ? platesBlock() : ''), floorphotos: () => (inScope(job, 'floor') ? photoBlock() : '') };
-  return assembleReport({ job, company, opts, layout: LY, N, chapterBody, appendixBody, extraCSS: IND_CSS, footer: `<footer class="rp-foot">${job.rev ? `${h(I.tankId || '')} Rev ${job.rev} (${h(new Date(job.savedAt).toLocaleDateString())}). ` : ''}${h(company.footer || '')} Calculations per API 653, 5th ed. Addendum 4 (2025) (§4.4.5 bottom), with corrections ${h(CORRECTIONS)}, as configured in this report; verify limits against the edition and tank design in force.</footer>` });
+    shellrd: app('shellrd'), roofrd: app('roofrd'), photolog: photoLog, floorinds: () => (inScope(job, 'floor') && inds.length ? indRegister() : ''), plates: () => (inScope(job, 'floor') ? platesBlock() : ''), floorphotos: () => (inScope(job, 'floor') ? photoBlock() : ''),
+    tankrec: () => (job.quick ? '' : `<section>${tankRecordApp({ job, N, calc })}</section>`) };
+  return assembleReport({ job, company, opts, layout: LY, N, chapterBody, appendixBody, extraCSS: IND_CSS + TANKREC_CSS, footer: `<footer class="rp-foot">${job.rev ? `${h(I.tankId || '')} Rev ${job.rev} (${h(new Date(job.savedAt).toLocaleDateString())}). ` : ''}${h(company.footer || '')} Calculations per API 653, 5th ed. Addendum 4 (2025) (§4.4.5 bottom), with corrections ${h(CORRECTIONS)}, as configured in this report; verify limits against the edition and tank design in force.</footer>` });
 }
 
 
