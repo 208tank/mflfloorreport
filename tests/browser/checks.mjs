@@ -2848,6 +2848,50 @@ export default {
     assert.deepEqual(page.errors, []);
     await page.context().close();
   },
+
+  async 'tank data T6b: shell rates, the previous inspection, next inspections and the floor age'({ browser, url, appPage }) {
+    const page = await appPage(browser, url);
+    // an earlier inspection of the same tank on this device, 0.5 mm thicker everywhere
+    await page.evaluate(async () => {
+      const { db } = await import('./js/db.js'), { loadJobs } = await import('./js/app/persist.js');
+      const j = structuredClone(window.tfi.job()); j.id = 'earlier'; j.info.inspDate = '2021-11-14'; j.info.reportNo = 'OLD-1';
+      for (const k of Object.keys(j.shell.rd || {})) for (const z of Object.keys(j.shell.rd[k] || {})) if (typeof j.shell.rd[k][z] === 'number') j.shell.rd[k][z] += 0.5;
+      await db.putJob(j); await loadJobs(); window.tfi.go('shell');
+    });
+    await page.waitForSelector('.shell-rates');
+    assert.match(await page.textContent('.shell-rates'), /Years in service: \d+\.\d/);
+    await page.click('[data-act="sr-prev"]'); await page.waitForTimeout(400);
+    const P = await page.evaluate(() => window.tfi.job().prevShell);
+    assert.equal(P.date, '2021-11-14'); assert.equal(P.report, 'OLD-1'); assert.ok(Object.keys(P.courses).length >= 1);
+    const R0 = await page.evaluate(async () => (await import('./js/shellrates.js')).shellRates(window.tfi.job()));
+    assert.ok(R0.courses.some((c) => c.st > 0)); assert.equal(R0.basis, 'lt');
+    await page.selectOption('[data-bind="calc.shellRate"]', 'max'); await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => window.tfi.job().calc.shellRate), 'max');
+    // a typed previous minimum
+    const cid = await page.evaluate(() => window.tfi.job().shell.courses[4].id);
+    await page.fill(`[data-srp="${cid}"]`, '0.300'); await page.press(`[data-srp="${cid}"]`, 'Tab'); await page.waitForTimeout(300);
+    assert.ok(Math.abs((await page.evaluate((id) => window.tfi.job().prevShell.courses[id], cid)) - 7.62) < 1e-6);
+    // next inspections on the Executive summary, offered into the fields
+    await page.evaluate(() => window.tfi.go('summary')); await page.waitForSelector('.next-insp');
+    assert.match(await page.textContent('.next-insp'), /Internal/);
+    await page.click('[data-act="sum-next"]'); await page.waitForTimeout(300);
+    assert.match(await page.evaluate(() => window.tfi.job().summary.nextInt), /^\d{4}-\d{2}-\d{2}$/);
+    // the floor age from the bottom installation date, offered on the API 653 page
+    await page.evaluate(() => { const j = window.tfi.job(); j.tank.dd.btm_dates = '2016-11-14'; window.tfi.commit(); window.tfi.go('api'); });
+    await page.waitForSelector('[data-act="api-use-age"]'); await page.click('[data-act="api-use-age"]'); await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => window.tfi.job().calc.years), await page.evaluate(async () => (await import('./js/shellrates.js')).floorAge(window.tfi.job()).years));
+    assert.ok(Math.abs((await page.evaluate(() => window.tfi.job().calc.years)) - 10) < 0.2, 'about ten years since 2016-11-14');
+    // the report prints the rates and the calculated next inspections
+    await page.evaluate(() => window.tfi.go('report')); await page.waitForSelector('#reportRoot #ch-shell');
+    assert.match(await page.textContent('#reportRoot #ch-shell'), /Corrosion rates and remaining life[\s\S]*higher of the long-term and short-term/);
+    assert.match(await page.textContent('#reportRoot #ch-exec'), /Next inspections — calculated/);
+    // the Dashboard shows the next due date on a complete job's card
+    await page.evaluate(() => window.tfi.go('dash')); await page.waitForTimeout(300);
+    const nd = await page.evaluate(() => window.tfi.job().nextDue);
+    assert.ok(nd.length >= 1);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  },
 };
 
 /** In the page: create the v3.6.0 database (version 3) with two jobs, a photo, a tank and their cards. Returns the stores. */

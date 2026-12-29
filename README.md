@@ -7,6 +7,33 @@ drawing, the API 653 bottom minimum remaining thickness (MRT) calculation, and a
 Plain HTML, CSS and JavaScript modules. No build step, no server, no external libraries — it runs
 from GitHub Pages and keeps working with no connection once opened.
 
+## Tank data record — T6b: corrosion rates and intervals from the history (v3.59.0)
+
+`js/shellrates.js`:
+
+- **Shell rates per course** (Shell page, *Corrosion rates and remaining life*; report shell chapter): long-term =
+  (nominal − current minimum) / years in service (year built to the inspection date, or the years entered on the t-min
+  page) — **the default**; short-term = (previous minimum − current minimum) / years between the inspections; or the
+  higher of the two (`job.calc.shellRate`: `lt` | `st` | `max`; when the chosen rate can't be worked out the other is
+  used and the note says so). RCA = minimum − t-min, remaining life = RCA / rate, the governing course (shortest life)
+  and the API 653 §6.3.3.2 / §6.3.2.1 intervals from it.
+- **Previous minimums** (`job.prevShell = { date, report, courses: { [course id]: mm } }`): taken by *New inspection*
+  from the last inspection of the tank on this device, by *Take from the last inspection on this device* for a job made
+  before, or typed per course.
+- **Next inspections** (`nextInspections`; Executive summary page, report executive summary): external, UT thickness and
+  internal — the last date (this inspection for components in its scope, otherwise the tank data record: INS-01, INS-02,
+  INS-03), the interval and its basis (§6.3.2.1, §6.3.3.2 with the course at or below t-min flagged; §6.4.2 from the Oᵣ of
+  the bottom calculation, not over 20 / 30 years with an RPB; RBI with its reference), the due date (whole years by the
+  calendar), and the latest interval deferral. *Use these due dates above* fills the executive summary fields — never
+  automatic. A floor-only job doesn't use its stored shell readings for the shell intervals.
+- **Dashboard**: the due dates are kept on the job (`job.nextDue`, bookkeeping); a Complete job's card shows the next one
+  (red when overdue, on any card).
+- **Floor age** (API 653 page): offered from the bottom installation date (BTM-08 — a replaced bottom) or the year built;
+  *Use* sets the UPᵣ basis.
+
+Report golden files changed only by additions (the rates table in the shell chapter, the calculated next inspections in
+the executive summary). Checks: `tests/shellrates.test.mjs`; browser check "tank data T6b".
+
 ## Tank data record — T6a: the shell's original design in the evaluation (v3.58.0)
 
 First of three calculation stages (T6a shell design basis, T6b corrosion rates and intervals from the history, T6c API
@@ -1876,6 +1903,7 @@ every limit is editable.
 | `js/tankdata.js` | Tank data record: where each catalogue field is kept, conditions, status and completeness (T1) |
 | `js/views/tankdata.js` | Tank data page: the tank data record editor (T2), the job's link to its registry tank (T3). |
 | `js/report/tankrec.js` | Report appendix: the tank data record (T4). |
+| `js/shellrates.js` | Shell corrosion rates, remaining life, next inspections, floor age (T6b) |
 | `js/shelldesign.js`, `js/report/shelldesign.js` | Shell original design beside the evaluation: flags, temperature factor, per-course comparison (T6a) |
 | `js/tankxlsx.js`, `js/views/tankxlsx.js` | Tank data workbook: export, read back, preview and apply (T5). |
 | `js/quantities.js` | Quantities stored in SI and shown in the job's units (T1) |

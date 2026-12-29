@@ -10,6 +10,7 @@ import { hasFixed, hasFloating, ROOF_TYPES } from '../roof.js';
 import { coursesWithElev, shellHeight } from '../shell.js';
 import { courseDesigns } from '../design.js';
 import { completeness, tankCalc } from '../tankdata.js';
+import { nextInspections } from '../shellrates.js';
 import { fmt } from '../units.js';
 import { escText as h, escText } from '../util.js';
 
@@ -58,7 +59,9 @@ export function execCh({ job, layout, calc, N }) {
     </tbody></table>
     <p class="note">Evaluation result: from the calculations and the recorded observations.${ENG_ASSESS ? ' Engineering assessment: as entered by the engineer.' : ''}</p>
     ${pri.length ? `${N.sub('Priority items (P1 / P2)')}<ul>${pri.map((d) => `<li><b>${h(d.no || '')}</b> ${h(d.secLabel)}: ${h(d.finding)}${d.action ? ` — <i>${h(d.action)}</i>` : ''}</li>`).join('')}</ul>` : ''}
-    ${nextRows.length ? `${N.sub('Next inspections')}<table class="kv">${nextRows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>` : ''}
+    ${(() => { const X = job.quick ? null : nextInspections(job, calc), rows = X ? X.rows.filter((r) => r.due || r.last) : [];
+      const tbl = rows.length ? `${N.table('Next inspections — calculated')}<table class="grid small wrap"><thead><tr><th>Inspection</th><th>Last</th><th class="n">Interval${vm('C')}</th><th>Basis</th><th>Due${vm('C')}</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${h(r.label)}</td><td>${r.last ? h(r.last) : '—'} <small>(${h(r.lastSrc)})</small></td><td class="n">${r.years === null ? '—' : r.years.toFixed(1) + ' yr'}</td><td class="small">${h(r.basis)}</td><td>${r.due ? h(r.due) : '—'}</td></tr>`).join('')}</tbody></table>${X.deferral ? `<p class="note">Interval deferral recorded ${h(X.deferral.date)}: ${h(X.deferral.defer || '')}.</p>` : ''}` : '';
+      return nextRows.length || tbl ? `${N.sub('Next inspections')}${nextRows.length ? `<table class="kv">${nextRows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>` : ''}${tbl}` : ''; })()}
   </section>`;
 }
 

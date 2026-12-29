@@ -6,6 +6,7 @@ import { S } from './state.js';
 import { go, renderAll } from './nav.js';
 import { checkpointIfDue, contentHash, isLocked } from './revisions.js';
 import { auditWrite, hasAuditBase, recordWrite, setAuditBase } from './auditlog.js';
+import { nextInspections } from '../shellrates.js';
 import { api653 } from '../calc.js';
 import { db, requestPersistence } from '../db.js';
 import { buildLayout } from '../geometry.js';
@@ -32,6 +33,8 @@ export function recompute() {
   const calcKey = JSON.stringify([j.calc, j.indications, shell, j.floorUT]);
   if (!same || !S.calc || calcKey !== RC.calc) { S.calc = api653(j, S.layout); RC.calc = calcKey; }
   RC.job = j; RC.inds = j.indications;
+  // T6b: the due dates the data supports, kept on the job (bookkeeping) so the Dashboard can show them from the light cards
+  if (!j.regEdit && !j.quick) { try { const nd = nextInspections(j, S.calc).rows.filter((r) => r.due).map((r) => ({ k: r.key, label: r.label, due: r.due })); if (JSON.stringify(nd) !== JSON.stringify(j.nextDue || [])) j.nextDue = nd; } catch (e) { console.warn('Next inspections', e); } }
 }
 
 /* Automatic saving (saver.js): one write at a time, retried on failure, never silent. */

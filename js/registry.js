@@ -5,6 +5,7 @@ import { setPersonName } from './personnel.js';
 import { newJob, migrate, uid } from './model.js';
 import { UT_CLOCK } from './calc.js';
 import { SECTIONS } from './sections.js';
+import { prevShellFrom } from './shellrates.js';
 
 const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
 const omit = (o, keys) => { const out = { ...(o || {}) }; for (const k of keys) delete out[k]; return out; };
@@ -107,6 +108,7 @@ export function jobFromTank(t, { scope, floorSrc = 'registry', last = null, copy
   Object.assign(j.info, rest);
   if (String(inspector).trim()) setPersonName(j, 'insp653', String(inspector).trim());
   if (last?.info?.reportNo && !j.tank.prevReport) j.tank.prevReport = [last.info.reportNo, last.info.inspDate].filter(Boolean).join(', ');
+  if (last) { const ps = prevShellFrom(last); if (ps) j.prevShell = ps; } // T6b: the previous inspection's shell minimums, for the short-term rate
   j.tankRef = t.id; j.tankSync = t.updated || Date.now(); // T3: when the job took the registry's tank data
   j.scope = scope && scope.length ? [...scope] : SECTIONS.map((s) => s.key);
   j.summary.scope = scopeText(j.scope);

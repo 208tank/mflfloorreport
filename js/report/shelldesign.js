@@ -2,7 +2,10 @@
 // recorded, the per-course comparison. Printed only when there is something to say.
 import { designReview } from '../shelldesign.js';
 import { qFmt } from '../quantities.js';
-import { fmt, u } from '../units.js';
+import { fmt, fmtRate, u } from '../units.js';
+import { shellRates } from '../shellrates.js';
+import { shellIntervals653 } from '../smallcalc.js';
+import { vm } from './front.js';
 import { escText as h } from '../util.js';
 
 export function shellDesignBlock({ job, N }) {
@@ -20,4 +23,16 @@ export function shellDesignBlock({ job, N }) {
   const table = R.recorded ? `${N.table('Shell courses — original design and today\'s t-min')}<table class="grid small wrap"><thead><tr><th>Course</th><th class="n">Nominal (${U.small})</th><th class="n">t-min now</th><th class="n">Nominal − t-min</th><th class="n">Original required t</th><th class="n">Original design stress</th><th class="n">Original CA</th></tr></thead><tbody>${R.courses.slice().reverse().map((c) => `<tr><td><b>${c.no}</b></td><td class="n">${t(c.tNom)}</td><td class="n">${t(c.tmin)}</td><td class="n">${c.excess === null ? '—' : t(c.excess)}</td><td class="n">${t(c.tReq)}</td><td class="n">${c.sdOrig === null ? '—' : h(qFmt(c.sdOrig, 'stress', job))}</td><td class="n">${t(c.ca)}</td></tr>`).join('')}</tbody></table>
     <p class="note">Original values from the tank data record. Nominal − t-min: metal above today's minimum required thickness.</p>` : '';
   return `${N.sub('Original design')}${notes.map((n) => `<p class="note">${n}</p>`).join('')}${table}`;
+}
+
+/** T6b: shell corrosion rates per course, remaining life and the shell intervals (printed when there are readings). */
+export function shellRatesBlock({ job, N }) {
+  const R = shellRates(job); if (!R.courses.some((c) => c.min !== null)) return '';
+  const U = u(job), t = (v) => (v === null ? '—' : fmt(v, 't', job, false)), r = (v) => fmtRate(v, job, false);
+  const rl = (v) => (v === null ? '—' : v === Infinity ? 'no loss' : v >= 100 ? '100 +' : v.toFixed(1));
+  const iv = shellIntervals653(R.gov, job.info?.inspDate || '');
+  const basis = { lt: 'long-term', st: 'short-term', max: 'the higher of the long-term and short-term rates' }[R.basis];
+  return `${N.sub('Corrosion rates and remaining life')}${N.table('Shell corrosion rates and remaining life by course')}<table class="grid small wrap"><thead><tr><th>Course</th><th class="n">Nominal</th><th class="n">Previous min${vm('M')}</th><th class="n">Current min${vm('M')}</th><th class="n">t-min</th><th class="n">Long-term (${U.rateUnit})${vm('C')}</th><th class="n">Short-term (${U.rateUnit})${vm('C')}</th><th class="n">Rate used${vm('C')}</th><th class="n">RCA${vm('C')}</th><th class="n">Remaining life (yr)${vm('C')}</th></tr></thead><tbody>
+    ${R.courses.slice().reverse().map((c) => `<tr><td><b>${c.no}</b></td><td class="n">${t(c.tNom)}</td><td class="n">${t(c.prev)}</td><td class="n">${t(c.min)}</td><td class="n">${t(c.tmin)}</td><td class="n">${r(c.lt)}</td><td class="n">${r(c.st)}</td><td class="n"><b>${r(c.cr)}</b></td><td class="n">${t(c.rca)}</td><td class="n">${rl(c.rl)}</td></tr>`).join('')}</tbody></table>
+    <p class="note">Rate used: ${h(basis)}. Long-term = (nominal − current minimum) / ${R.svc.years === null ? 'years in service (not known)' : `${R.svc.years.toFixed(1)} years in service (${h(R.svc.src)})`}; short-term = (previous minimum − current minimum) / ${R.prev.years ? `${R.prev.years.toFixed(1)} years since the inspection of ${h(R.prev.date)}${R.prev.report ? ` (${h(R.prev.report)})` : ''}` : 'years since the previous inspection (none recorded)'}. RCA = current minimum − t-min; remaining life = RCA / rate. Thickness in ${U.small}.${R.gov ? ` Governing course ${R.gov.course}: UT thickness interval ${iv.ut.years === null ? '—' : iv.ut.years.toFixed(1) + ' years'} (${h(iv.ut.src)}); external ${iv.ext.years === null ? '—' : iv.ext.years.toFixed(1) + ' years'} (${h(iv.ext.src)}).` : ''}</p>`;
 }

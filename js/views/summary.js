@@ -8,6 +8,7 @@ import { buildDefReport } from '../report.js';
 import { allDefs, childView, ENG_ASSESS, findings, numberDefs, PRIORITIES, SECTIONS, STATUS_TEXT, STATUSES } from '../sections.js';
 import { $, askConfirm, toast } from '../ui.js';
 import { esc as h } from '../util.js';
+import { nextInspections } from '../shellrates.js';
 const CONDITION_OPTS = ['', 'Fit for continued service', 'Fit for continued service after the listed repairs', 'Not fit for service until repaired', 'Further evaluation required'];
 function viewSummary() {
   const job = S.job, F = findings(job, S.layout, S.calc), defs = allDefs(job), open = defs.filter((d) => d.status !== 'Closed');
@@ -21,6 +22,7 @@ function viewSummary() {
       ${field('Return to service', 'summary.rts', 'text', { ph: 'e.g. after P1 / P2 repairs are complete' })}${field('Next external inspection', 'summary.nextExt', 'text', { ph: 'date or interval' })}
       ${field('Next internal inspection', 'summary.nextInt', 'text', { ph: S.calc?.Or ? `e.g. ${S.calc.Or} years (bottom MRT)` : '' })}${field('Next UT thickness inspection', 'summary.nextUT', 'text')}
     </div></section>
+    ${nextCardHTML()}
     <section class="card"><div class="sp-head"><h2>Condition by component</h2><span class="muted small">${open.length} open deficienc${open.length === 1 ? 'y' : 'ies'}</span></div>
       <div class="tblwrap"><table class="grid"><thead><tr><th>Component</th><th>Condition</th><th>Key results</th><th class="n">Open deficiencies</th></tr></thead><tbody>${rows}</tbody></table></div></section>
     <section class="card"><div class="sp-head"><h2>Scope</h2><button class="btn sm" data-act="sum-draft" data-f="scope">Draft from the NDE set-up</button></div>${field('', 'summary.scope', 'area', { rows: 4, ph: 'What was inspected and how' })}</section>
@@ -80,3 +82,14 @@ onAction({
     }
   }
 });
+
+/** T6b: the next inspections the data supports — last date, interval and basis, due date. Offered, never filled in by itself. */
+function nextCardHTML() {
+  const X = nextInspections(S.job, S.calc), yr = (v) => (v === null ? '—' : `${v.toFixed(1)} years`);
+  return `<section class="card next-insp"><div class="sp-head"><h2>Next inspections — calculated</h2><button class="btn sm" data-act="sum-next" ${X.rows.some((r) => r.due) ? '' : 'disabled'}>Use these due dates above</button></div>
+    <div class="tblwrap"><table class="grid small"><thead><tr><th>Inspection</th><th>Last</th><th class="n">Interval</th><th>Basis</th><th>Due</th></tr></thead><tbody>
+    ${X.rows.map((r) => `<tr class="${r.overdue ? 'is-bad' : ''}"><td><b>${h(r.label)}</b></td><td>${r.last ? h(r.last) : '—'}<br><small class="muted">${h(r.lastSrc)}</small></td><td class="n">${yr(r.years)}</td><td class="small">${h(r.basis)}</td><td>${r.due ? `<b>${h(r.due)}</b>${r.overdue ? ' <small class="bad">overdue</small>' : ''}` : '—'}</td></tr>`).join('')}</tbody></table></div>
+    ${X.deferral ? `<p class="small">Interval deferral recorded ${h(X.deferral.date)}: ${h(X.deferral.defer || '')} — check it against the due dates.</p>` : ''}
+    <p class="muted small">Shell rate: ${h({ lt: 'long-term', st: 'short-term', max: 'the higher of long- and short-term' }[X.rates.basis])} (Shell → Corrosion rates). Last dates come from this inspection for the components in its scope, otherwise from the Tank data page (Previous inspection, rates &amp; intervals).</p></section>`;
+}
+onAction({ 'sum-next': () => { const X = nextInspections(S.job, S.calc), due = (k) => X.rows.find((r) => r.key === k)?.due; const sm = S.job.summary; if (due('ext')) sm.nextExt = due('ext'); if (due('ut')) sm.nextUT = due('ut'); if (due('int')) sm.nextInt = due('int'); commit(); renderView(); toast('Due dates filled in — edit them if needed.'); } });

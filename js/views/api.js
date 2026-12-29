@@ -12,6 +12,7 @@ import { $ } from '../ui.js';
 import { fmt, fmtRate, inVal, u } from '../units.js';
 import { esc as h } from '../util.js';
 import { findingsBox } from './sections.js';
+import { floorAge } from '../shellrates.js';
 
 function viewApi() {
   const met = S.job.units === 'metric';
@@ -26,6 +27,7 @@ function viewApi() {
     <section class="card"><h2>Inputs</h2><div class="fgrid">
       ${f('Oᵣ — years to next internal inspection', 'Or', 'num', { unit: 'yr', hint: `§6.4.2.2.1: at most ${S.job.tank.rpb ? 30 : 20} years${S.job.tank.rpb ? ' (with RPB)' : ' (30 with an RPB)'}` })}
       ${f('Tank age (years) — UPᵣ basis', 'years', 'num', { unit: 'yr', hint: 'API 653 §4.4.5.1: UPᵣ is a linear rate over the age of the tank' })}
+      ${(() => { const a = floorAge(S.job); return a && Math.abs(a.years - (+S.job.calc.years || 0)) > 0.05 ? `<p class="small api-age">From the tank data: <b>${a.years} years</b> (${h(a.src)}). <button type="button" class="btn sm" data-act="api-use-age" data-v="${a.years}">Use ${a.years} years</button></p>` : ''; })()}
       ${f('StPᵣ basis (optional)', 'stprYears', 'num', { unit: 'yr', ph: 'tank age', hint: 'e.g. years since the coating or the last inspection' })}
       ${f('MFL threshold', 'mflThresholdPct', 'num', { unit: '% of nominal', hint: 'API 653 §4.4.5.1 Note 1: UPᵣ uses the lesser of the threshold and the thinnest unrepaired area' })}
       ${f('Min. remaining — bottom plates', 'mrtBottom', 't')}
@@ -83,6 +85,7 @@ export function refreshApi() {
 defineView('api', viewApi, () => refreshApi());
 
 onAction({
+  'api-use-age': (el) => { S.job.calc.years = +el.dataset.v; commit(); renderView(); }, // T6b: offered from the bottom installation date / year built
   'ann-apply': async (el, id, e, act) => {
     S.job.calc.mrtAnnular = +el.dataset.v; commit(); renderView(); return;
   },

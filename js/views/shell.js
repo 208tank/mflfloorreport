@@ -6,12 +6,15 @@ import { onAction, onChange } from '../app/actions.js';
 import { commit } from '../app/persist.js';
 import { defaultJoint, designBasis, fillFromT } from '../design.js';
 import { designReview } from '../shelldesign.js';
+import { RATE_BASIS, shellRates, prevShellFrom } from '../shellrates.js';
+import { shellIntervals653 } from '../smallcalc.js';
+import { db } from '../db.js';
 import { qFmt } from '../quantities.js';
-import { uid } from '../model.js';
+import { migrate, uid } from '../model.js';
 import { autoLocCount, autoPlateCount, courseAt, coursePlates, courseSummary, coursesWithElev, defaultShell, defaultZones, fmtElev, getReading, readingElevations, rolloutSVG, shellHeight, SPACING_MM, utLocations, zKey, zoneCount } from '../shell.js';
 import { jointLabel, jointOptions, MATERIALS, PSI_MPA } from '../tables.js';
 import { $, $$, askConfirm, toast } from '../ui.js';
-import { fmt, inVal, num, toMm, u } from '../units.js';
+import { fmt, fmtRate, inVal, num, toMm, u } from '../units.js';
 import { esc as h } from '../util.js';
 
 function viewShell() {
@@ -116,7 +119,7 @@ export function shellEvalHTML() {
     <div class="tblwrap"><table class="grid seval"><thead><tr><th>Course</th><th>Material</th><th>Joint</th><th class="n">E</th><th>Y (${su})</th><th>T (${su})</th><th class="n">Sd (${su})</th><th class="n">St (${su})</th><th class="n">Liquid above course (${U.big})</th><th class="n">t-min calc</th><th class="n">t-min used</th><th class="n">Min. reading</th><th>Status</th><th class="n" title="Product fill height this course's minimum reading supports">Max fill (${U.big})</th><th class="n" title="API 653 4.3.3.2 hydrostatic test height from this course's minimum reading">Hydrotest Ht (${U.big})</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="small">${prodMin ? `Maximum product fill height from the minimum readings: <b>${fmt(prodMin.v, 'big', job)}</b> (course ${prodMin.c})` : ''}${hydMin ? ` · hydrostatic test height: <b>${fmt(hydMin.v, 'big', job)}</b> (course ${hydMin.c})` : ''}${prodMin && prodMin.v < B.fill - 1 ? ` · <b class="bad">below the maximum fill height ${fmt(B.fill, 'big', job)}</b>` : ''}</p>
     <p class="muted small">t-min = 2.6 (H − 1) D G / (S E), not less than 0.100 in (SI: 4.9 D (H − 0.3) G / (S E), not less than 2.5 mm) (API 653 §4.3.3.1 a). Single readings are compared with the t-min at their elevation (§4.3.3.1 b) and evaluated per §4.3.2 when below it. S = product design stress from Table 4.1 — lower two courses use the smaller of 0.80Y / 0.429T, upper courses 0.88Y / 0.472T; riveted 21,000 psi. E from Table 4.2 (welded, by code and edition) or Table 4.3 (riveted). Hydrotest Ht = St E t / (2.6 D) + 1 (4.3.3.2). Fill and test heights use each course's minimum reading and are measured from the tank bottom. Y / T: type to override the table. Stresses in ${su}.</p>
-  </section>${designReviewHTML()}`;
+  </section>${designReviewHTML()}${ratesHTML()}`;
 }
 
 /** T6a: the shell's original design (tank data record) beside the evaluation — flags and a comparison per course. */
@@ -137,6 +140,27 @@ function designReviewHTML() {
       <p class="muted small">Original values as recorded on the Tank data page (Shell courses). Nominal − t-min is the metal above today's minimum; a negative value means the nominal plate is thinner than t-min.</p>`
       : `<p class="muted small">Record the original required thickness, design stress and corrosion allowance per course on the <button type="button" class="linkbtn" data-go="tankdata">Tank data</button> page (Shell courses) to compare them with today's t-min.</p>`}
   </section>`;
+}
+
+
+/** T6b: shell corrosion rates per course — long-term (default), short-term from the previous inspection, or the
+ *  higher — with RCA, remaining life and the API 653 shell intervals from the governing course. */
+function ratesHTML() {
+  const job = S.job, R = shellRates(job), U = u(job), t = (v) => (v === null ? '—' : fmt(v, 't', job, false));
+  if (!R.courses.length) return '';
+  const rl = (v) => (v === null ? '—' : v === Infinity ? 'no loss' : v >= 100 ? '100 +' : v.toFixed(1));
+  const iv = shellIntervals653(R.courses.some((c) => c.min !== null) ? R.gov : null, job.info?.inspDate || '');
+  const rows = R.courses.slice().reverse().map((c) => `<tr><td><b>${c.no}</b></td><td class="n">${t(c.tNom)}</td>
+    <td><input data-srp="${c.id}" inputmode="decimal" class="xs" value="${c.prev === null ? '' : inVal(c.prev, 't', job)}" aria-label="Previous minimum, course ${c.no}"></td>
+    <td class="n">${t(c.min)}</td><td class="n">${t(c.tmin)}</td><td class="n">${fmtRate(c.lt, job, false)}</td><td class="n">${fmtRate(c.st, job, false)}</td>
+    <td class="n"><b>${fmtRate(c.cr, job, false)}</b>${c.crSrc && !/^(long|short)-term$/.test(c.crSrc) ? `<br><small class="muted">${h(c.crSrc)}</small>` : ''}</td><td class="n${c.rca !== null && c.rca < 0 ? ' bad' : ''}">${t(c.rca)}</td><td class="n">${rl(c.rl)}</td></tr>`).join('');
+  return `<section class="card shell-rates"><div class="sp-head"><h2>Corrosion rates and remaining life</h2><span class="muted small">API 653 §4.3.3, §6.3.2.1, §6.3.3.2</span></div>
+    <div class="fgrid g4">${field('Rate used', 'calc.shellRate', 'sel', { options: RATE_BASIS })}${field('Previous inspection date', 'prevShell.date', 'text', { ph: 'YYYY-MM-DD' })}${field('Previous report', 'prevShell.report', 'text')}
+      <div class="fld"><span class="lbl">&nbsp;</span><button type="button" class="btn sm" data-act="sr-prev">Take from the last inspection on this device</button></div></div>
+    <p class="small muted">Years in service: <b>${R.svc.years === null ? '—' : R.svc.years.toFixed(1)}</b> (${h(R.svc.src)})${R.prev.years ? ` · since the previous inspection: <b>${R.prev.years.toFixed(1)}</b>` : ''}.</p>
+    <div class="tblwrap"><table class="grid small"><thead><tr><th>Course</th><th class="n">Nominal</th><th>Previous min (${U.small})</th><th class="n">Current min</th><th class="n">t-min</th><th class="n">Long-term (${U.rateUnit})</th><th class="n">Short-term (${U.rateUnit})</th><th class="n">Rate used</th><th class="n">RCA</th><th class="n">Remaining life (yr)</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="small">${R.gov ? `Governing course <b>${R.gov.course}</b>. ` : ''}UT thickness inspection: <b>${iv.ut.years === null ? '—' : iv.ut.years.toFixed(1) + ' years'}</b>${iv.ut.date ? ` (due ${h(iv.ut.date)})` : ''} — ${h(iv.ut.src)}. External: <b>${iv.ext.years === null ? '—' : iv.ext.years.toFixed(1) + ' years'}</b>${iv.ext.date ? ` (due ${h(iv.ext.date)})` : ''} — ${h(iv.ext.src)}.</p>
+    <p class="muted small">Long-term = (nominal − current minimum) / years in service; short-term = (previous minimum − current minimum) / years between the inspections; RCA = current minimum − t-min; remaining life = RCA / rate. Thickness in ${U.small}.</p></section>`;
 }
 
 /** Tank setup: shell courses as designed — height, thickness, plates per course and seam offset from the datum. */
@@ -178,6 +202,14 @@ export function refreshShell() {
 defineView('shell', viewShell);
 
 onAction({
+  'sr-prev': async () => { // T6b: the latest earlier job of the same tank on this device
+    const j = S.job, key = (x) => [x.info?.client, x.info?.site, x.info?.tankId].map((v) => String(v || '').trim().toLowerCase()).join('|');
+    const cands = S.jobs.filter((x) => x.id !== j.id && (j.tankRef ? x.tankRef === j.tankRef : key(x) === key(j)) && (x.info?.inspDate || '') && (!j.info?.inspDate || x.info.inspDate < j.info.inspDate)).sort((a, b) => b.info.inspDate.localeCompare(a.info.inspDate));
+    if (!cands.length) return toast('No earlier inspection of this tank on this device.');
+    const last = migrate(await db.getJob(cands[0].id)), ps = prevShellFrom(last);
+    if (!ps) return toast(`The inspection of ${cands[0].info.inspDate} has no shell readings.`);
+    j.prevShell = ps; commit(); renderView(); toast(`Previous minimums taken from the inspection of ${ps.date}${ps.report ? ' (' + ps.report + ')' : ''}.`);
+  },
   'shd-joint': (el) => { if (!S.job) return; S.job.shell.joint = el.dataset.k; commit(); renderView(); },
   'course-add': async (el, id, e, act) => {
     {
@@ -248,6 +280,10 @@ onAction({
 });
 
 onChange([
+  { order: 177, when: (el) => el.matches('[data-srp]'), run: async (el) => { // T6b: a previous minimum per course
+    const j = S.job; j.prevShell = j.prevShell || {}; j.prevShell.courses = { ...(j.prevShell.courses || {}) };
+    const v = toMm(el.value, 't', j); if (v === null) delete j.prevShell.courses[el.dataset.srp]; else j.prevShell.courses[el.dataset.srp] = v; commit(); renderView();
+  } },
   { order: 140, when: (el, act) => el.matches('[data-shs]'), run: async (el, e, act) => {
     {
     const c = S.job.shell?.courses?.find((x) => x.id === el.dataset.course); if (!c) return;

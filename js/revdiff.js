@@ -3,7 +3,7 @@
 import { SEC } from './sections.js';
 
 /** Fields that record a job's file and save bookkeeping rather than its content. */
-export const BOOKKEEPING = ['rev', 'savedAt', 'revisions', 'updated', 'edits', 'editAreas', 'issued', 'tankSync'];
+export const BOOKKEEPING = ['rev', 'savedAt', 'revisions', 'updated', 'edits', 'editAreas', 'issued', 'tankSync', 'nextDue'];
 
 const AREA = { info: 'Job', tank: 'Tank', layout: 'Floor layout', calc: 'API 653 settings', status: 'Stage', summary: 'Executive summary', shell: 'Shell', roof: 'Roof', settle: 'Settlement', plates: 'Plate', indications: 'Indication', features: 'Floor feature', nozzles: 'Nozzle', equipment: 'Equipment', personnel: 'Personnel', repairs: 'Repair status', docctl: 'Document control', secs: 'Section', scope: 'Scope', units: 'Units', template: 'Report template', small: 'Small tank checklist', floorUT: 'Floor UT', quick: 'Quick start', tmin: 't-min and remaining life' };
 const IGNORE = new Set([...BOOKKEEPING, 'status.history']);

@@ -70,6 +70,9 @@ function viewDash() {
     return (c && c.reqDone < c.req ? `<span class="cchip warn" title="Required tank data fields done in the registry">Tank data ${c.reqDone}/${c.req}</span>` : '')
       + (changed ? '<span class="cchip warn" title="The registry’s tank data changed since this job took its copy: open the job → Tank data">Registry tank data changed</span>' : '');
   };
+  // T6b: the next inspection due (complete jobs: the tank's next visit), red when overdue
+  const nextChip = (r) => { if (r.quick || !r.nextDue?.length) return ''; const n = r.nextDue.slice().sort((a, b) => a.due.localeCompare(b.due))[0], late = n.due < today;
+    return r.stage === 'complete' || late ? `<span class="cchip ${late ? 'bad' : 'ok'}" title="${h(r.nextDue.map((x) => `${x.label}: ${x.due}`).join(' · '))}">${h(n.label.replace(/ \(.*\)/, ''))} due ${h(n.due)}${late ? ' — overdue' : ''}</span>` : ''; };
   const card = (r) => {
     const late = r.due && r.due < today && r.stage !== 'complete';
     const dates = [r.stage === 'upcoming' ? (r.planned ? `Planned ${fmtD(r.planned)}` : '') : r.inspDate ? `Inspected ${fmtD(r.inspDate)}` : '', r.due ? `<span class="${late ? 'bad' : ''}">Due ${fmtD(r.due)}${late ? ' — overdue' : ''}</span>` : ''].filter(Boolean).join(' · ');
@@ -79,7 +82,7 @@ function viewDash() {
       ${dates ? `<div class="small">${dates}</div>` : ''}
       ${r.inspector || r.reviewer ? `<div class="small muted">${r.inspector ? 'Insp. ' + h(r.inspector) : ''}${r.reviewer ? ' · Review ' + h(r.reviewer) : ''}</div>` : ''}
       <div class="tc-chips">${r.condition ? `<span class="cchip ${/Not fit|Further/.test(r.condition) ? 'bad' : /repairs/.test(r.condition) ? 'warn' : 'ok'}">${h(r.condition.replace('Fit for continued service', 'Fit for service'))}</span>` : ''}${r.open ? `<span class="cchip ${r.pri ? 'bad' : 'warn'}">${r.open} open deficienc${r.open === 1 ? 'y' : 'ies'}${r.pri ? ` · ${r.pri} P1/P2` : ''}</span>` : ''}
-        ${tankChips(r)}<span class="cchip loc" title="${h(r.file || '')}">${r.where === 'device' ? 'This device' : r.where === 'folder' ? 'Folder' : 'Device + folder'}</span>${r.fileNewer ? '<span class="cchip warn" title="The folder file was changed more recently than the copy on this device">Folder copy newer</span>' : ''}</div>
+        ${tankChips(r)}${nextChip(r)}<span class="cchip loc" title="${h(r.file || '')}">${r.where === 'device' ? 'This device' : r.where === 'folder' ? 'Folder' : 'Device + folder'}</span>${r.fileNewer ? '<span class="cchip warn" title="The folder file was changed more recently than the copy on this device">Folder copy newer</span>' : ''}</div>
       <div class="tc-acts"><select data-stage-of="${r.id}" aria-label="Stage">${STAGES.map(([k, l]) => `<option value="${k}" ${r.stage === k ? 'selected' : ''}>${l}</option>`).join('')}</select><button class="btn sm primary" data-act="dash-open" data-id="${r.id}">Open</button></div></div>`;
   };
   const folderBar = !canDir() ? `<span class="muted small">Folder linking works in the installed app (Chrome / Edge). Showing tanks on this device.</span>`
