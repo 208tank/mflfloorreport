@@ -173,7 +173,7 @@ function viewTankData() {
     ${j.regEdit ? '' : regCard(j)}
     <section class="card td-sum"><div class="td-big"><b>${T.reqDone}</b> of <b>${T.req}</b> required fields done${T.ask.length ? ` · <b>${T.ask.length}</b> to answer` : ''} · ${T.done} of ${T.shown} fields shown entered or marked</div>
       <div class="td-bar"><b style="width:${pct(T.reqDone, T.req)}%"></b></div>
-      <div class="acts">${chip('all', 'All')}${chip('missing', 'Required missing', T.missing.length)}${chip('ask', 'To answer', T.ask.length)}${chip('noRec', 'Hide recommended')}</div>
+      <div class="acts">${chip('all', 'All')}${chip('missing', 'Required missing', T.missing.length)}${chip('ask', 'To answer', T.ask.length)}${chip('noRec', 'Hide recommended')}<span class="td-xl"><button class="btn sm" data-act="td-xlsx-out" title="The record as an Excel workbook to fill in or check">Export to Excel</button>${j.regEdit || (!isRO() && !isLocked(j)) ? '<button class="btn sm" data-act="td-xlsx-in" title="Read a returned tank data workbook: you see every change before it is applied">Import from Excel…</button>' : ''}</span></div>
       <p class="small muted">Missing required data does not stop a job: the report prints it as <i>Not available</i>. Badges: <span class="td-b td-b-r">R</span> required · <span class="td-b td-b-c">C</span> conditional · <span class="td-b td-b-rec">Rec</span> recommended.</p></section>
     <div class="td-wrap"><nav class="td-navs">${nav}</nav><div class="td-main">${factsCard()}${cats}</div></div></div>`;
 }

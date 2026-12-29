@@ -7,6 +7,26 @@ drawing, the API 653 bottom minimum remaining thickness (MRT) calculation, and a
 Plain HTML, CSS and JavaScript modules. No build step, no server, no external libraries — it runs
 from GitHub Pages and keeps working with no connection once opened.
 
+## Tank data record — T5: Excel export and import (v3.57.0)
+
+- **Export to Excel** (Tank data page; registry card ⋯ menu): `buildTankXlsx` (`js/tankxlsx.js`) writes the record with the
+  app's own .xlsx writer — *Info* (workbook `TDX1`, tank, units, instructions), *Tank data* (one row per tank field kept
+  once per tank, by category: R / C / Rec, the condition, units / values, value, applies, status, reason, source; fields
+  edited on other pages grey and not read back; Yes / No, status, source and short option lists as drop-downs),
+  *Characteristics*, *Courses* and *Nozzles* (the per-item fields), and one *Hist — …* sheet per history list with ten
+  empty rows for new entries. Values are in the tank's units (lengths, quantities and rates converted).
+- **Import from Excel…** (registry editor, or a job not linked to a registry tank on this device): `readTankXlsx` lists
+  every new or changed value — field, now, in the workbook, ticked — and the cells it could not use (unreadable with
+  what was expected, or items no longer in the record). Nothing is written until **Apply**; blank cells never erase;
+  a workbook made in other units is refused; one made for another tank is flagged. On a job a before-replace revision is
+  kept and the audit trail records the changes as *Tank data workbook*.
+- A job linked to the registry exports only: import into the registry tank (Edit tank data), as with any other edit.
+
+Checks: `tests/tankxlsx.test.mjs` (every kind of value round-trips in imperial and metric units; unreadable cells are
+reported; Excel date serials, Yes / No and multi-select lists are read; the workbook is built for a job and a registry
+tank); browser check "tank data T5" (export downloads; the workbook is edited, imported, previewed — unreadable cell
+listed, an unticked change left out — and applied). The workbook opens in openpyxl with its drop-downs.
+
 ## Tank data record — T4: the report (v3.56.0)
 
 - **Appendix "Tank data record"** (`js/report/tankrec.js`; last in the appendix order; switchable under *Report sections
@@ -1834,6 +1854,7 @@ every limit is editable.
 | `js/tankdata.js` | Tank data record: where each catalogue field is kept, conditions, status and completeness (T1) |
 | `js/views/tankdata.js` | Tank data page: the tank data record editor (T2), the job's link to its registry tank (T3). |
 | `js/report/tankrec.js` | Report appendix: the tank data record (T4). |
+| `js/tankxlsx.js`, `js/views/tankxlsx.js` | Tank data workbook: export, read back, preview and apply (T5). |
 | `js/quantities.js` | Quantities stored in SI and shown in the job's units (T1) |
 | `js/smallcalc.js` | Small tank calculations: thickness and rates, intervals, planar tilt, edge settlement (S2) |
 | `js/report/frame.js` | Report frame: chapter order and switches, numbering, cover, document control, contents, value key, page set-up, running header and footer |

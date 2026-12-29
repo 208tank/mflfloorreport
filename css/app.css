@@ -1084,3 +1084,4 @@ svg .north path { fill: var(--ink, #1d232b); } svg .north text { fill: var(--ink
 .td-reg .td-diff { margin: 10px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .td-reg .td-diff .acts { display: flex; gap: 6px; margin-left: auto; }
 .td-reg > p { margin: 8px 0 0; }
+.td-sum .td-xl { margin-left: auto; display: inline-flex; gap: 6px; }

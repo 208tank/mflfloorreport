@@ -8,7 +8,7 @@ import { sha256 } from './util.js';
 /** Where a change came from. */
 export const SOURCE_LABEL = {
   create: 'Job created', edit: 'Typed in the app', stage: 'Stage change', loader: 'Excel loader sheet', import: 'Job file opened',
-  restore: 'Restored', recovery: 'Recovered after a close', migration: 'App update',
+  restore: 'Restored', recovery: 'Recovered after a close', migration: 'App update', tankxlsx: 'Tank data workbook',
 };
 
 /** The fields that differ between two versions of a job: [{ area, item, field, path, before, after }]. */

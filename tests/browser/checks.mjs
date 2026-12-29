@@ -2777,6 +2777,55 @@ export default {
     assert.deepEqual(page.errors, []);
     await page.context().close();
   },
+
+  async 'tank data T5: export the tank data workbook, fill it in, import it through the preview'({ browser, url, appPage }) {
+    const page = await appPage(browser, url);
+    await page.evaluate(() => window.tfi.go('reg')); await page.click('[data-act="reg-build"]'); await page.waitForTimeout(400);
+    await page.evaluate(() => window.tfi.go('reg')); await page.waitForSelector('[data-act="reg-edit"]');
+    await page.click('[data-act="reg-edit"]'); await page.waitForSelector('[data-act="td-xlsx-in"]');
+    // Export downloads a workbook
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="td-xlsx-out"]')]);
+    assert.match(dl.suggestedFilename(), /^TK-101_tank-data\.xlsx$/);
+    // the technician's edits, made to the exported workbook
+    const b64 = await page.evaluate(async () => {
+      const { buildTankXlsx } = await import('./js/tankxlsx.js'), { readXlsx, writeXlsx } = await import('./js/xlsx.js');
+      const book = await readXlsx(await (await buildTankXlsx(window.tfi.job())).arrayBuffer());
+      const sheets = book.map((s) => { const rows = []; for (const [r, row] of s.rows) { rows[r] = []; for (const [c, v] of row) rows[r][c] = v; } return { name: s.name, rows }; });
+      const sh = (n) => sheets.find((s) => s.name === n), row = (s, id) => s.rows.find((r) => r && r[0] === id);
+      const td = sh('Tank data');
+      row(td, 'IDN-11')[6] = 'D-202 rev 1'; row(td, 'IDN-11')[10] = 'Drawing';
+      row(td, 'COD-05')[8] = 'Not available'; row(td, 'COD-05')[9] = 'Owner to confirm';
+      row(td, 'GEO-01')[6] = 'about 120';
+      row(sh('Characteristics'), 'seismic')[2] = 'Yes';
+      const hy = sheets.find((s) => /^Hist — Hydro/.test(s.name)); hy.rows.push([null, '2020-06-01']);
+      const blob = await writeXlsx(sheets), u8 = new Uint8Array(await blob.arrayBuffer());
+      let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s);
+    });
+    await page.setInputFiles('#tdxInput', { name: 'returned.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(b64, 'base64') });
+    await page.waitForSelector('[data-tx="apply"]');
+    const dlg = await page.textContent('#dlg');
+    assert.match(dlg, /Drawing numbers and revisions/); assert.match(dlg, /D-202 rev 1/); assert.match(dlg, /Owner to confirm/);
+    assert.match(dlg, /Seismic design applies/); assert.match(dlg, /2020-06-01 — new entry/);
+    assert.match(dlg, /Unreadable · Nominal diameter, D: expected a number in ft/);
+    assert.match(dlg, /Current applicable standard — status—Not availableNew/); assert.match(dlg, /source—DrawingNew/);
+    // untick the source, apply the rest
+    const srcBox = await page.$$eval('[data-tx-use]', (bs) => bs.find((b) => /Drawing numbers and revisions — source/.test(b.closest('tr').textContent))?.dataset.txUse);
+    await page.click(`[data-tx-use="${srcBox}"]`);
+    await page.click('[data-tx="apply"]'); await page.waitForTimeout(400);
+    const t = await page.evaluate(() => window.tfi.job().tank);
+    assert.equal(t.dd.drawing_nos, 'D-202 rev 1'); assert.equal(t.ddm['IDN-11']?.src, undefined, 'unticked: not applied');
+    assert.deepEqual({ st: t.ddm['COD-05'].st, why: t.ddm['COD-05'].why }, { st: 'nav', why: 'Owner to confirm' });
+    assert.equal(t.facts.seismic, true); assert.ok(t.hist.hydro.some((r) => r.date === '2020-06-01'));
+    assert.equal(t.diameter, 36576, 'unreadable: not applied');
+    // a job linked to the registry exports but does not import (edit the tank in the registry)
+    await page.click('[data-act="reg-done"]'); await page.waitForTimeout(300);
+    await page.evaluate(() => window.tfi.go('jobs')); await page.waitForTimeout(200);
+    await page.click('[data-act="job-open"]'); await page.waitForTimeout(400);
+    await page.evaluate(() => window.tfi.go('tankdata')); await page.waitForSelector('[data-act="td-xlsx-out"]');
+    assert.equal(await page.$('[data-act="td-xlsx-in"]'), null);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  },
 };
 
 /** In the page: create the v3.6.0 database (version 3) with two jobs, a photo, a tank and their cards. Returns the stores. */
