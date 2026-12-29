@@ -3,6 +3,7 @@
 // linked jobs folder every N days; "Restore from a backup" checks the file, shows what it holds next to what is on
 // this device, and asks job by job when the two differ. The file format is in js/backup.js.
 import { APP_VERSION, S } from '../app/state.js';
+import { setCompany12R1 } from '../small.js';
 import { renderAll } from '../app/nav.js';
 import { onAction, onChange } from '../app/actions.js';
 import { flushSave, loadJobs, loadTanks, recompute } from '../app/persist.js';
@@ -167,7 +168,7 @@ async function applyRestore(fileName, data, plan, choice, opts) {
     } catch (e) { failed.push(`${p.entry.job.info?.tankId || p.id} (${e.message})`); }
   }
   for (const t of plan.tanks) if (t.status === 'new' || (t.status === 'differs' && opts.tanksReplace)) await db.putTank(t.tank);
-  if (opts.settings && data.settings) { S.company = { ...data.settings }; await db.setMeta('company', S.company); }
+  if (opts.settings && data.settings) { S.company = { ...data.settings }; await db.setMeta('company', S.company); setCompany12R1(S.company.r12); }
   await db.addImport({ at: Date.now(), by: await whoAmI(), kind: 'backup', fileName, hash: data.hash, jobId: null, result: failed.length ? 'partial' : 'ok', counts: { ...done, failed: failed.length }, decisions: plan.jobs.map((p) => ({ id: p.id, action: act(p) })) }).catch(() => {});
   await loadJobs(); await loadTanks();
   renderAll();

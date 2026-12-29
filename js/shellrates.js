@@ -9,6 +9,7 @@
 // else the tank data record), the interval and its basis, and the due date. No standards text: clause numbers only.
 import { courseSummary } from './shell.js';
 import { shellIntervals653 } from './smallcalc.js';
+import { r12IntOf } from './small.js';
 
 const inScope = (job, key) => !Array.isArray(job?.scope) || job.scope.includes(key); // as registry.js (no import: registry uses this module)
 const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(+v) ? null : +v);
@@ -83,6 +84,20 @@ export function nextInspections(job, calc = null, today = new Date().toISOString
     intBasis = rbi ? `RBI assessment (API 653 §6.4.2.2.2)${dd.rbi_ref ? ': ' + dd.rbi_ref : ''} — Oᵣ ${Or} years` : `API 653 §6.4.2: Oᵣ ${Or} years used in the bottom calculation (§4.4.5), not over ${cap} years (§6.4.2.2.1${rpb ? ', release prevention barrier' : ''})`;
   } else intBasis = floorIn ? 'The bottom calculation has no rate basis or no Oᵣ' : 'The floor is not in this job’s scope: due date from the last internal inspection needs the interval set then';
   row('int', 'Internal', intLast, floorIn && insp ? 'this inspection' : job.tank?.lastInternal ? 'tank data record' : 'not recorded', intYears, intBasis);
+  if (job.small?.basis?.intervals === '12r1') { // T6c: API 12R1 maximums (this job, else the company settings), shortened to the remaining life
+    const E = r12IntOf(job), shellRL = shellRead && R.gov ? R.gov.rl : null;
+    const orMax = floorIn && calc ? (calc.regions || []).map((x) => x.OrMax).filter((v) => v !== null && v !== undefined && Number.isFinite(v)) : [];
+    const floorRL = orMax.length ? Math.max(0, Math.min(...orMax)) : null;
+    const lim = (key, rl, what) => {
+      const m = num(E[key]), src = `API 12R1 maximum (${E.co?.[key] ? 'company settings' : 'this job'}${E.refs ? ', ' + E.refs : ''})`;
+      if (m === null) return [null, 'API 12R1 maximum not entered — Jobs page (company) or this job'];
+      return rl !== null && rl < m ? [rl, `${src}, shortened to the ${what} remaining life`] : [m, src];
+    };
+    const set = (key, [years, basis]) => { const r = rows.find((x) => x.key === key); r.years = years; r.basis = basis; r.due = r.last && years !== null ? addYears(r.last, years) : ''; r.overdue = !!r.due && r.due < today; };
+    set('ext', lim('ext', shellRL, 'shell'));
+    set('ut', shellRead ? lim('ut', shellRL, 'shell') : [null, 'No shell UT readings in this job: the interval needs the shell remaining life']);
+    if (floorIn) set('int', lim('int', floorRL, 'floor')); else { const r = rows.find((x) => x.key === 'int'); r.years = null; r.due = ''; }
+  }
   const def = (job.tank?.hist?.deferrals || []).filter((d) => d.date).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0] || null;
   return { rows, rates: R, deferral: def };
 }

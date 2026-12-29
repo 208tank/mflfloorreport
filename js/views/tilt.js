@@ -3,12 +3,12 @@
 // stations; notes. Data: job.small (tilt, level, basis.settle, lim, edge), job.settle (Annex B), job.summary.narrative
 // (notes). Calculations: smallcalc.js tiltEval / edgeEvalSmall and settle.js settleCalc.
 import { S, nextMark } from '../app/state.js';
-import { defineView, go } from '../app/nav.js';
+import { defineView, go, renderView } from '../app/nav.js';
 import { onAction, onChange } from '../app/actions.js';
 import { commit } from '../app/persist.js';
 import { field, readInput, rerenderKeep } from '../app/fields.js';
 import { uid } from '../model.js';
-import { COMPASS, SETTLE_BASIS, newEdge } from '../small.js';
+import { COMPASS, SETTLE_BASIS, newEdge, company12R1, suggest12R1 } from '../small.js';
 import { edgeEvalSmall, tiltEval } from '../smallcalc.js';
 import { hasSettle, stationCount } from '../settle.js';
 import { fmt, inVal, u } from '../units.js';
@@ -31,6 +31,7 @@ function viewTilt() {
       ${field('0° reference', 'info.zeroRef', 'text', { ph: 'e.g. N, manway' })}
       <label class="fld"><span class="lbl">Drain / water draw at</span><span class="ctl"><input data-tlt="drain" data-kind="num" inputmode="decimal" value="${dr?.angle ?? ''}" placeholder="angle"><i class="unit">°</i></span><small>Clockwise from the 0° reference; shows whether the low side is toward it.</small></label>
       ${field('Method', 'small.basis.settle', 'sel', { options: TILT_BASIS, cls: 'span2' })}
+      ${suggest12R1(job) && b !== '12r1' ? `<div class="span2 small">Built to ${h(job.tank.code)}: API 12R1 is the usual basis. <button class="btn sm" data-act="tlt-12r1">Use API 12R1</button></div>` : ''}
       ${b !== '653' ? field('Level length', 'small.level', 'big', { hint: 'Out-of-plumb readings over this length' }) : ''}
     </div></section>`;
 
@@ -60,7 +61,8 @@ function viewTilt() {
     if (P.plumbElev != null) res.push(['Out of plumb from the elevations', sm(P.plumbElev), 'tilt × shell height']);
     if (P.leanMax != null) res.push(['Out of plumb from the level readings', sm(P.leanMax), 'largest reading scaled to the shell height']);
     res.push(['Out of plumb used', `<b>${T.plumb == null ? '—' : sm(T.plumb)}</b>`, T.plumbLim == null ? 'no limit entered' : `limit ${sm(T.plumbLim)} (${h(T.limSrc)})`]);
-    const lim = `<div class="fgrid">${field('Out-of-plumb limit', 'small.lim.plumb', 'small', { ph: b === '12r1' ? 'from API 12R1' : 'blank: API 653 §10.5.2.1' })}${field('Twist trigger (out of plane)', 'small.lim.twist', 'small', { ph: 'blank: reported only' })}${field('Source of entered limits', 'small.lim.refs', 'text', { ph: b === '12r1' ? 'API 12R1 clause / table numbers' : 'e.g. company standard', hint: 'Clause or table numbers only.' })}</div>`;
+    const C12 = company12R1(), co = (k, ph) => (b === '12r1' && C12[k] != null ? `company: ${fmt(C12[k], 'small', job)}` : ph);
+    const lim = `<div class="fgrid">${field('Out-of-plumb limit', 'small.lim.plumb', 'small', { ph: co('plumb', b === '12r1' ? 'from API 12R1' : 'blank: API 653 §10.5.2.1') })}${field('Twist trigger (out of plane)', 'small.lim.twist', 'small', { ph: co('twist', 'blank: reported only') })}${field('Source of entered limits', 'small.lim.refs', 'text', { ph: b === '12r1' && C12.refs ? `company: ${C12.refs}` : b === '12r1' ? 'API 12R1 clause / table numbers' : 'e.g. company standard', hint: b === '12r1' ? 'Blank fields use the company’s API 12R1 limits (Jobs page).' : 'Clause or table numbers only.' })}</div>`;
     main = `<section class="card"><div class="sp-head"><h2>Tilt stations</h2>${statusChip(T.status)}</div>
       <p class="muted small">Four stations at 0°, 90°, 180° and 270° clockwise from the 0° reference. Shell-base elevations from a level and rod (higher = larger); out of plumb over the level, outward positive. Either set of readings gives the out of plumb; with both, the larger is used.</p>
       <div class="tblwrap"><table class="grid tl-tbl"><thead><tr><th>Station</th><th>Shell-base elevation (${U.small})</th><th>Out of plumb over the level (${U.small})</th></tr></thead><tbody>${st}</tbody></table></div>
@@ -75,7 +77,7 @@ function viewTilt() {
     <p class="muted small">The largest settlement of the bottom near the shell at each station, and its breakover distance from the shell. ${b === '653' ? 'Checked against API 653 Annex B Bew (lap welds taken as parallel to the shell). For full profiles use the Settlement survey page.' : 'Checked against the limit entered below, else reported only; Annex B Bew is shown for reference.'}</p>
     <div class="tblwrap"><table class="grid tl-tbl"><thead><tr><th>Station</th><th>Maximum settlement (${U.small})</th><th>Breakover from shell (${U.small})</th><th class="n">Limit (${U.small})</th><th>Status</th><th class="n" title="API 653 Fig. B.11 at the breakover distance, for reference">Annex B Bew (ref.)</th><th></th></tr></thead><tbody>${eRows || '<tr><td colspan="7" class="empty">No stations.</td></tr>'}</tbody></table></div>
     <div class="acts"><button class="btn sm" data-act="tilt-edge-add">+ Station</button></div>
-    ${b !== '653' ? `<div class="fgrid">${field('Edge settlement limit', 'small.lim.edge', 'small', { ph: b === '12r1' ? 'from API 12R1' : 'e.g. company rule' })}${field('Applies within (from the shell)', 'small.lim.edgeDist', 'small', { ph: 'optional' })}${field('Source of the edge limit', 'small.lim.edgeRefs', 'text', { ph: 'clause or table numbers' })}</div>` : ''}</section>`;
+    ${b !== '653' ? `<div class="fgrid">${field('Edge settlement limit', 'small.lim.edge', 'small', { ph: b === '12r1' && company12R1().edge != null ? `company: ${fmt(company12R1().edge, 'small', job)}` : b === '12r1' ? 'from API 12R1' : 'e.g. company rule' })}${field('Applies within (from the shell)', 'small.lim.edgeDist', 'small', { ph: b === '12r1' && company12R1().edgeDist != null ? `company: ${fmt(company12R1().edgeDist, 'small', job)}` : 'optional' })}${field('Source of the edge limit', 'small.lim.edgeRefs', 'text', { ph: 'clause or table numbers' })}</div>` : ''}</section>`;
 
   const notes = `<section class="card"><h2>Notes</h2>${field('Notes (printed with the calculation)', 'summary.narrative', 'area', { rows: 3, ph: 'e.g. survey instrument, benchmark, conditions, the tank full or empty' })}</section>`;
   return `<div class="page wide tl-page"><div class="page-head"><div><h1>Tilt and settlement</h1><p class="muted">Planar tilt, out of plumb, the low side and edge settlement, by the four-station planar method or API 653 Annex B. Results update as you type.</p></div>
@@ -87,6 +89,7 @@ export function refreshTilt() { setTimeout(() => { const m = $('#main'); if (m &
 defineView('tilt', viewTilt);
 
 onAction({
+  'tlt-12r1': () => { S.job.small.basis.settle = '12r1'; commit(); renderView(); },
   'tilt-survey': async () => go('settle'),
   'tilt-edge-add': async () => { const e = S.job.small.edge; e.push(newEdge(e.length + 1)); commit(); refreshTilt(); },
   'tilt-edge-del': async (el) => { S.job.small.edge = S.job.small.edge.filter((x) => x.id !== el.dataset.id); commit(); refreshTilt(); }

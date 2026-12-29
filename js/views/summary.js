@@ -9,6 +9,7 @@ import { allDefs, childView, ENG_ASSESS, findings, numberDefs, PRIORITIES, SECTI
 import { $, askConfirm, toast } from '../ui.js';
 import { esc as h } from '../util.js';
 import { nextInspections } from '../shellrates.js';
+import { INTERVAL_BASIS, company12R1, suggest12R1 } from '../small.js';
 const CONDITION_OPTS = ['', 'Fit for continued service', 'Fit for continued service after the listed repairs', 'Not fit for service until repaired', 'Further evaluation required'];
 function viewSummary() {
   const job = S.job, F = findings(job, S.layout, S.calc), defs = allDefs(job), open = defs.filter((d) => d.status !== 'Closed');
@@ -86,7 +87,11 @@ onAction({
 /** T6b: the next inspections the data supports — last date, interval and basis, due date. Offered, never filled in by itself. */
 function nextCardHTML() {
   const X = nextInspections(S.job, S.calc), yr = (v) => (v === null ? '—' : `${v.toFixed(1)} years`);
+  const b = S.job.small?.basis?.intervals === '12r1' ? '12r1' : '653';
   return `<section class="card next-insp"><div class="sp-head"><h2>Next inspections — calculated</h2><button class="btn sm" data-act="sum-next" ${X.rows.some((r) => r.due) ? '' : 'disabled'}>Use these due dates above</button></div>
+    <div class="fgrid g4">${field('Interval rules', 'small.basis.intervals', 'sel', { options: INTERVAL_BASIS, hint: b === '12r1' ? 'API 12R1 maximums from the company settings (Jobs page) unless entered here' : '' })}
+      ${b === '12r1' ? (() => { const C = company12R1(), ph = (k) => (C[k] != null && C[k] !== '' ? `company: ${C[k]}` : 'not set for the company'); return `${field('UT thickness max. (years)', 'small.r12int.ut', 'num', { ph: ph('ut') })}${field('External max. (years)', 'small.r12int.ext', 'num', { ph: ph('ext') })}${field('Internal max. (years)', 'small.r12int.int', 'num', { ph: ph('int') })}`; })() : ''}</div>
+    ${suggest12R1(S.job) && b !== '12r1' ? `<p class="small">Built to ${h(S.job.tank.code)}: API 12R1 intervals are usual for this tank — choose them under <i>Interval rules</i>.</p>` : ''}
     <div class="tblwrap"><table class="grid small"><thead><tr><th>Inspection</th><th>Last</th><th class="n">Interval</th><th>Basis</th><th>Due</th></tr></thead><tbody>
     ${X.rows.map((r) => `<tr class="${r.overdue ? 'is-bad' : ''}"><td><b>${h(r.label)}</b></td><td>${r.last ? h(r.last) : '—'}<br><small class="muted">${h(r.lastSrc)}</small></td><td class="n">${yr(r.years)}</td><td class="small">${h(r.basis)}</td><td>${r.due ? `<b>${h(r.due)}</b>${r.overdue ? ' <small class="bad">overdue</small>' : ''}` : '—'}</td></tr>`).join('')}</tbody></table></div>
     ${X.deferral ? `<p class="small">Interval deferral recorded ${h(X.deferral.date)}: ${h(X.deferral.defer || '')} — check it against the due dates.</p>` : ''}

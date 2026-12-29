@@ -19,7 +19,7 @@ import { $, toast } from '../ui.js';
 import { esc as h } from '../util.js';
 import {
   FIT, GROUPS, INTERVAL_BASIS, INTERVALS, ITEMS, RATINGS, SETTLE_BASIS, TEMPLATES, TITLES,
-  newDevice, newEdge, parseDiameter, progress, smallMaxD, suggestSmall, isSmall
+  newDevice, newEdge, parseDiameter, progress, smallMaxD, suggestSmall, isSmall, company12R1, suggest12R1
 } from '../small.js';
 
 const P = 'small.';
@@ -88,11 +88,11 @@ function edgeTable() {
 }
 /** Entered limits. Blank fields mean no entered limit: the built-in API 653 check is used where there is one. */
 function limitsHTML(which) {
-  const b = S.job.small.basis.settle, x = P + 'lim.';
+  const b = S.job.small.basis.settle, x = P + 'lim.', C12 = company12R1(), co = (k, ph) => (b === '12r1' && C12[k] != null ? `company: ${fmt(C12[k], 'small', S.job)}` : ph);
   if (b === '653') return '<p class="muted small">API 653 Annex B limits are built in; no limits to enter.</p>';
-  const refs = field('Source of entered limits', x + (which === 'tilt' ? 'refs' : 'edgeRefs'), 'text', { ph: b === '12r1' ? 'API 12R1 clause / table numbers' : 'e.g. company standard, clause', hint: 'Clause or table numbers only — do not copy the standard’s text.' });
-  if (which === 'tilt') return `<div class="fgrid">${field('Twist trigger (out of plane)', x + 'twist', 'small', { ph: 'blank: reported only', hint: 'Above this, a full Annex B survey is recommended.' })}${field('Out-of-plumb limit', x + 'plumb', 'small', { ph: b === '12r1' ? 'from API 12R1' : 'blank: API 653 §10.5.2.1' })}${refs}</div>`;
-  return `<div class="fgrid">${field('Edge settlement limit', x + 'edge', 'small', { ph: b === '12r1' ? 'from API 12R1' : b === 'small' ? 'e.g. company rule' : 'blank: API 653 Annex B' })}${field('Applies within (from the shell)', x + 'edgeDist', 'small', { ph: 'optional' })}${refs}</div>`;
+  const rk = which === 'tilt' ? 'refs' : 'edgeRefs', refs = field('Source of entered limits', x + rk, 'text', { ph: b === '12r1' && C12[rk] ? `company: ${C12[rk]}` : b === '12r1' ? 'API 12R1 clause / table numbers' : 'e.g. company standard, clause', hint: b === '12r1' ? 'Blank fields use the company’s API 12R1 limits (Jobs page). Clause or table numbers only.' : 'Clause or table numbers only — do not copy the standard’s text.' });
+  if (which === 'tilt') return `<div class="fgrid">${field('Twist trigger (out of plane)', x + 'twist', 'small', { ph: co('twist', 'blank: reported only'), hint: 'Above this, a full Annex B survey is recommended.' })}${field('Out-of-plumb limit', x + 'plumb', 'small', { ph: co('plumb', b === '12r1' ? 'from API 12R1' : 'blank: API 653 §10.5.2.1') })}${refs}</div>`;
+  return `<div class="fgrid">${field('Edge settlement limit', x + 'edge', 'small', { ph: co('edge', b === '12r1' ? 'from API 12R1' : b === 'small' ? 'e.g. company rule' : 'blank: API 653 Annex B') })}${field('Applies within (from the shell)', x + 'edgeDist', 'small', { ph: co('edgeDist', 'optional') })}${refs}</div>`;
 }
 function tiltResultHTML() {
   const T2 = R.tilt, P2 = T2.planar, j = S.job, sm = (v) => fmt(v, 'small', j);
@@ -158,7 +158,9 @@ function viewSmall() {
   const I = R.intervals;
   const ivRows = INTERVALS.map(([k, l]) => `<tr><th>${l}</th>${['Done', 'Not'].map((w) => { const x = I[k][w.toLowerCase() === 'done' ? 'done' : 'not']; return `<td><div class="sm-iv" title="${h(x.src)}">${ivCell(x)}</div>${cell(`${P}intOv.${k}${w}`, 'text', 'override (date or years)')}</td>`; }).join('')}</tr>`).join('');
   const ivSrc = [...new Set(INTERVALS.flatMap(([k]) => [I[k].done.src, I[k].not.src]))].map((x) => `<li>${h(x)}</li>`).join('');
-  const r12 = s.basis.intervals === '12r1' ? `<div class="fgrid">${field('UT thickness: maximum (years)', P + 'r12int.ut', 'num')}${field('In service: maximum (years)', P + 'r12int.ext', 'num')}${field('Out of service: maximum (years)', P + 'r12int.int', 'num')}${field('Source', P + 'r12int.refs', 'text', { ph: 'API 12R1 clause numbers', hint: 'Clause numbers only — do not copy the standard’s text.' })}</div>` : '';
+  const C12 = company12R1(), cy = (k) => (C12[k] != null && C12[k] !== '' ? `company: ${C12[k]}` : 'not set for the company');
+  const r12 = s.basis.intervals === '12r1' ? `<div class="fgrid">${field('UT thickness: maximum (years)', P + 'r12int.ut', 'num', { ph: cy('ut') })}${field('In service: maximum (years)', P + 'r12int.ext', 'num', { ph: cy('ext') })}${field('Out of service: maximum (years)', P + 'r12int.int', 'num', { ph: cy('int') })}${field('Source', P + 'r12int.refs', 'text', { ph: C12.intRefs ? `company: ${C12.intRefs}` : 'API 12R1 clause numbers', hint: 'Blank fields use the company settings (Jobs page). Clause numbers only — do not copy the standard’s text.' })}</div>` : '';
+  const sug12 = suggest12R1(j) && (s.basis.intervals !== '12r1' || s.basis.settle !== '12r1') ? `<div class="callout info small">This tank was built to ${h(j.tank.code)}: API 12R1 is the usual basis for its intervals and settlement. <button class="btn sm" data-act="sm-12r1">Use API 12R1</button></div>` : '';
   const courses = j.shell?.courses || [], shellNom = courses.length ? Math.min(...courses.map((c) => +c.tNom).filter((x) => x > 0)) : null;
   const groups = GROUPS.map(([g, label], gi) => {
     const its = ITEMS.filter((i) => i.grp === g); let m = 0;
@@ -193,7 +195,7 @@ function viewSmall() {
 
     <section class="card"><h2>6 NDE scope</h2><div class="tblwrap"><table class="grid"><thead><tr><th>Section</th><th>Method</th><th>Extent</th><th>Result</th></tr></thead><tbody>${nde}</tbody></table></div></section>
 
-    <section class="card"><h2>7 Inspection intervals</h2><div class="fgrid">${field('Interval rules', P + 'basis.intervals', 'sel', { options: INTERVAL_BASIS })}</div>${r12}
+    <section class="card"><h2>7 Inspection intervals</h2><div class="fgrid">${sug12}${field('Interval rules', P + 'basis.intervals', 'sel', { options: INTERVAL_BASIS })}</div>${r12}
       <table class="grid sm-tbl sm-ivt"><thead><tr><th></th><th>Recommendations completed</th><th>Not completed</th></tr></thead><tbody>${ivRows}</tbody></table>
       <ul class="small muted sm-src">${ivSrc}</ul>
       <p class="muted small">Dates count from the inspection date. Anything typed in an override box (a date or years) replaces the calculated interval in the report.</p></section>
@@ -227,6 +229,7 @@ export function refreshTemplateCard() { const c = $('#tplCard'); if (c) c.innerH
 
 const LISTS = { opp: () => newDevice(), edge: () => newEdge(S.job.small.edge.length + 1) };
 onAction({
+  'sm-12r1': () => { const b = S.job.small.basis; b.intervals = '12r1'; b.settle = '12r1'; commit(); renderView(); toast('API 12R1 basis set for the intervals and settlement; the company limits apply where the job has none.'); },
   'tpl-set': (el) => { S.job.template = el.dataset.v; commit(); renderAll(); if (el.dataset.v === 'small') toast('Small tank report chosen — the checklist is in the menu.'); },
   'sm-rate': (el) => {
     const k = el.dataset.k, items = S.job.small.items, cur = items[k] || { rating: '', text: '' };

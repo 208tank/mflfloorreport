@@ -7,6 +7,26 @@ drawing, the API 653 bottom minimum remaining thickness (MRT) calculation, and a
 Plain HTML, CSS and JavaScript modules. No build step, no server, no external libraries — it runs
 from GitHub Pages and keeps working with no connection once opened.
 
+## Tank data record — T6c: API 12R1 limits as company settings (v3.60.0)
+
+- **Jobs → API 12R1 limits — company settings** (`company.r12`, saved with the company settings and in backups):
+  out-of-plumb limit, twist trigger, edge settlement limit and the distance it applies within (stored in mm, shown in
+  the card's units), the UT / in-service / out-of-service interval maximums (years), and the clause or table numbers for
+  each group. Values and numbers only, entered from the company's own copy.
+- **A job's value overrides that one value** (`limOf`, `r12IntOf` in `js/small.js`): on the API 12R1 basis a blank job
+  limit takes the company's; the job fields show the company value as their placeholder; results and reports say
+  *from the company settings* or *entered*. Other bases are unchanged.
+- **Full-report jobs**: *Interval rules* on the Executive summary page (API 653 or API 12R1) — with 12R1 the next
+  inspections use the 12R1 maximums (company or job), shortened to the shell remaining life or the floor's largest Oᵣ.
+- **Suggestion**: a tank built to API 12A–12F is pointed to API 12R1 (small tank checklist and tilt page: *Use API 12R1*;
+  Executive summary: a note). Never switched by itself.
+- The company limits are read live: an open job uses the settings of the device it is on; an issued (Complete) report
+  keeps what it printed.
+
+Checks: `tests/r12company.test.mjs` (company values apply on the 12R1 basis only; a job value overrides one value; the
+sources; 12R1 intervals in a full job; the suggestion); browser check "tank data T6c". Calculation and report golden
+files unchanged.
+
 ## Tank data record — T6b: corrosion rates and intervals from the history (v3.59.0)
 
 `js/shellrates.js`:

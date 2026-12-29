@@ -15,7 +15,7 @@ import { api653, minT } from './calc.js';
 import { courseSummary } from './shell.js';
 import { hasFixed } from './roof.js';
 import { settleCalc, settleYE, settleHeight, edgeEval, edgeCurve, hasSettle } from './settle.js';
-import { defaultSmall, COMPASS } from './small.js';
+import { defaultSmall, COMPASS, limOf, r12IntOf } from './small.js';
 
 const IN = 25.4, DEG = Math.PI / 180;
 const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(+v) ? null : +v);
@@ -108,17 +108,17 @@ function intervals653(job, shellGov, floor) {
 }
 
 function intervals12R1(job, s, shellGov, floor) {
-  const insp = job.info?.inspDate || '', E = s.r12int || {}, src = (k) => `API 12R1 maximum entered${E.refs ? ' (' + E.refs + ')' : ''}${k}`;
-  const lim = (max, rl, k) => {
-    const m = num(max); if (m === null) return iv(null, 'API 12R1 maximum not entered');
-    if (rl !== null && rl < m) return iv(rl, `${src(k)}, shortened to the remaining life`, insp);
-    return iv(m, src(k), insp);
+  const insp = job.info?.inspDate || '', E = r12IntOf(job, s), src = (k, key) => `API 12R1 maximum ${E.co?.[key] ? 'from the company settings' : 'entered'}${E.refs ? ' (' + E.refs + ')' : ''}${k}`;
+  const lim = (max, rl, k, key) => {
+    const m = num(max); if (m === null) return iv(null, 'API 12R1 maximum not entered (this job or the company settings)');
+    if (rl !== null && rl < m) return iv(rl, `${src(k, key)}, shortened to the remaining life`, insp);
+    return iv(m, src(k, key), insp);
   };
   const shellRL = shellGov ? shellGov.rl : null;
   return {
-    ut: { done: lim(E.ut, shellRL, ''), not: lim(E.ut, shellRL, '') },
-    ext: { done: lim(E.ext, shellRL, ''), not: lim(E.ext, shellRL, '') },
-    int: { done: lim(E.int, floor.rlAfter, ' (floor after repairs)'), not: lim(E.int, floor.rl, ' (floor as found)') }
+    ut: { done: lim(E.ut, shellRL, '', 'ut'), not: lim(E.ut, shellRL, '', 'ut') },
+    ext: { done: lim(E.ext, shellRL, '', 'ext'), not: lim(E.ext, shellRL, '', 'ext') },
+    int: { done: lim(E.int, floor.rlAfter, ' (floor after repairs)', 'int'), not: lim(E.int, floor.rl, ' (floor as found)', 'int') }
   };
 }
 
@@ -165,7 +165,7 @@ export function planarTilt(job, s = job.small) {
 /** Tilt by the chosen basis (small-tank planar, API 653 Annex B, or API 12R1 limits entered). Also used by the tilt
  *  quick start (views/tilt.js, report/tilt.js). */
 export function tiltEval(job, s = job.small) {
-  const basis = s.basis.settle, lim = s.lim || {}, P = planarTilt(job, s), H = P.H;
+  const basis = s.basis.settle, lim = limOf(job, s), P = planarTilt(job, s), H = P.H;
   const lim653 = H > 0 ? Math.min(H / 100, 5 * IN) : null;
   const res = { basis, planar: P, twistTrig: num(lim.twist), refs: lim.refs || '' };
   if (basis === '653') {
@@ -176,7 +176,7 @@ export function tiltEval(job, s = job.small) {
     return res;
   }
   res.plumb = P.plumb;
-  if (basis === '12r1') { res.plumbLim = num(lim.plumb); res.limSrc = res.plumbLim === null ? '' : `API 12R1 limit entered${lim.refs ? ' (' + lim.refs + ')' : ''}`; }
+  if (basis === '12r1') { res.plumbLim = num(lim.plumb); res.limSrc = res.plumbLim === null ? '' : `API 12R1 limit ${lim.co?.plumb ? 'from the company settings' : 'entered'}${lim.refs ? ' (' + lim.refs + ')' : ''}`; }
   else { res.plumbLim = num(lim.plumb) ?? lim653; res.limSrc = num(lim.plumb) !== null ? `Entered limit${lim.refs ? ' (' + lim.refs + ')' : ''}` : 'API 653 §10.5.2.1'; }
   res.ok = res.plumb === null || res.plumbLim === null ? null : res.plumb <= res.plumbLim + 1e-9;
   res.twistOk = P.twist === undefined || res.twistTrig === null ? null : Math.abs(P.twist) <= res.twistTrig + 1e-9;
@@ -186,7 +186,7 @@ export function tiltEval(job, s = job.small) {
 
 /** Edge settlement stations of job.small against the entered limit or Annex B Bew. */
 export function edgeEvalSmall(job, s = job.small) {
-  const basis = s.basis.settle, lim = s.lim || {}, L = num(lim.edge), dist = num(lim.edgeDist);
+  const basis = s.basis.settle, lim = limOf(job, s), L = num(lim.edge), dist = num(lim.edgeDist);
   const rows = (s.edge || []).map((e) => {
     const B = num(e.max), R = num(e.bo);
     const ref = R !== null ? edgeCurve(job, R) : { Bew: null };
@@ -199,7 +199,7 @@ export function edgeEvalSmall(job, s = job.small) {
     if (dist !== null && (R === null || R > dist + 1e-9)) return { st: e.st, B, R, allow: L, status: R === null ? 'Breakover not recorded' : 'Beyond the limit’s distance', ref: ref.Bew };
     return { st: e.st, B, R, allow: L, pct: (B / L) * 100, status: B > L + 1e-9 ? 'Exceeds' : 'Acceptable', ref: ref.Bew };
   });
-  const src = basis === '653' ? 'API 653 Annex B (§B.3.4)' : L === null ? '' : `${basis === '12r1' ? 'API 12R1 limit entered' : 'Entered limit'}${lim.edgeRefs ? ' (' + lim.edgeRefs + ')' : ''}`;
+  const src = basis === '653' ? 'API 653 Annex B (§B.3.4)' : L === null ? '' : `${basis === '12r1' ? `API 12R1 limit ${lim.co?.edge ? 'from the company settings' : 'entered'}` : 'Entered limit'}${lim.edgeRefs ? ' (' + lim.edgeRefs + ')' : ''}`;
   const worst = rows.some((r) => r.status === 'Exceeds') ? 'Exceeds' : rows.some((r) => r.status === 'NDE required') ? 'NDE required' : rows.some((r) => r.status === 'Acceptable') ? 'Acceptable' : rows.some((r) => r.B !== null) ? 'Reported only' : 'No readings';
   return { basis, rows, limit: L, dist, src, status: worst };
 }

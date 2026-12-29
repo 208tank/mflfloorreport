@@ -92,3 +92,33 @@ export function migrateSmall(s) {
 
 /** Checklist progress: items rated / 16. */
 export const progress = (job) => ITEMS.filter((i) => job?.small?.items?.[i.k]?.rating).length;
+
+/* --------------------------------------------- T6c: API 12R1 limits — company settings, job overrides --- */
+// Entered once on the Jobs page from the company's licensed copy (values and clause / table numbers only); stored in
+// the company settings (meta 'company'.r12: twist, plumb, edge, edgeDist in mm; ut, ext, int in years; refs, edgeRefs,
+// intRefs). A value entered on a job overrides that one value. Registered by the app (setCompany12R1) so the pure
+// calculations can read it.
+let CO12 = {};
+export function setCompany12R1(r) { CO12 = r && typeof r === 'object' ? { ...r } : {}; }
+export const company12R1 = () => CO12;
+const set = (v) => v !== null && v !== undefined && v !== '';
+/** Settlement limits in force for a job: its own where entered, else the company's (12R1 basis only). `co` marks
+ *  which came from the company settings. */
+export function limOf(job, s = job?.small) {
+  const L = s?.lim || {};
+  if (s?.basis?.settle !== '12r1') return L;
+  const out = { ...L, co: {} };
+  for (const k of ['twist', 'plumb', 'edge', 'edgeDist']) if (!set(L[k]) && set(CO12[k])) { out[k] = CO12[k]; out.co[k] = true; }
+  if (!set(L.refs) && (out.co.twist || out.co.plumb)) out.refs = CO12.refs || '';
+  if (!set(L.edgeRefs) && (out.co.edge || out.co.edgeDist)) out.edgeRefs = CO12.edgeRefs || '';
+  return out;
+}
+/** API 12R1 interval maximums in force for a job (years): its own where entered, else the company's. */
+export function r12IntOf(job, s = job?.small) {
+  const E = s?.r12int || {}, out = { ...E, co: {} };
+  for (const k of ['ut', 'ext', 'int']) if (!set(E[k]) && set(CO12[k])) { out[k] = CO12[k]; out.co[k] = true; }
+  if (!set(E.refs) && (out.co.ut || out.co.ext || out.co.int)) out.refs = CO12.intRefs || '';
+  return out;
+}
+/** Tanks built to an API 12 specification (12A–12F): API 12R1 is suggested as the basis. */
+export const suggest12R1 = (job) => /^API 12[A-F]\b/.test(job?.tank?.code || '');

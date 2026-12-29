@@ -2892,6 +2892,31 @@ export default {
     assert.deepEqual(page.errors, []);
     await page.context().close();
   },
+
+  async 'tank data T6c: API 12R1 limits as company settings, overridden per job; 12R1 intervals in a full job'({ browser, url, appPage }) {
+    const page = await appPage(browser, url);
+    await page.evaluate(() => window.tfi.go('jobs')); await page.waitForSelector('.r12-card');
+    const fill = async (k, v) => { await page.fill(`[data-r12="${k}"]`, v); await page.press(`[data-r12="${k}"]`, 'Tab'); await page.waitForTimeout(150); };
+    await fill('plumb', '2'); await fill('refs', 'Co 12R1 x.y'); await fill('ut', '5'); await fill('ext', '1'); await fill('int', '10');
+    const co = await page.evaluate(async () => (await (await import('./js/db.js')).db.getMeta('company')).r12);
+    assert.equal(co.plumb, 50.8); assert.equal(co.refs, 'Co 12R1 x.y'); assert.equal(co.int, 10);
+    // the demo job on the small template, 12R1 settlement and intervals: the company values apply, then a job value overrides
+    await page.evaluate(() => { const j = window.tfi.job(); j.template = 'small'; j.small.basis.settle = '12r1'; j.small.basis.intervals = '12r1'; j.tank.code = 'API 12F'; window.tfi.commit(); });
+    const t1 = await page.evaluate(async () => (await import('./js/smallcalc.js')).tiltEval(window.tfi.job()));
+    assert.equal(t1.plumbLim, 50.8); assert.match(t1.limSrc, /company settings/);
+    await page.evaluate(() => window.tfi.go('small')); await page.waitForTimeout(300);
+    assert.ok(await page.$('[placeholder="company: 2.000 in"], [placeholder^="company: 2"]'), 'the company value is the placeholder');
+    await page.evaluate(() => { window.tfi.job().small.lim.plumb = 25.4; window.tfi.commit(); });
+    const t2 = await page.evaluate(async () => (await import('./js/smallcalc.js')).tiltEval(window.tfi.job()));
+    assert.equal(t2.plumbLim, 25.4); assert.match(t2.limSrc, /entered/);
+    // a full job: the interval rules on the Executive summary
+    await page.evaluate(() => { const j = window.tfi.job(); j.template = 'full'; j.small.basis.intervals = '653'; window.tfi.commit(); window.tfi.go('summary'); });
+    await page.waitForSelector('.next-insp'); assert.match(await page.textContent('.next-insp'), /Built to API 12F/);
+    await page.selectOption('[data-bind="small.basis.intervals"]', '12r1'); await page.waitForTimeout(300);
+    assert.match(await page.textContent('.next-insp'), /Internal[\s\S]*API 12R1 maximum \(company settings\)/);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  },
 };
 
 /** In the page: create the v3.6.0 database (version 3) with two jobs, a photo, a tank and their cards. Returns the stores. */

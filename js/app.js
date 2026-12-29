@@ -30,6 +30,7 @@ import { refreshSettle } from './views/settle.js';
 import { refreshBuilder, refreshSetupPreview, relocateOrphans } from './views/setup.js';
 import { refreshShell, shellBuildHTML } from './views/shell.js';
 import { refreshSmall, refreshTemplateCard } from './views/small.js';
+import { setCompany12R1 } from './small.js';
 import { refreshFloorUT } from './views/floorut.js';
 import { refreshTmin } from './views/tmin.js';
 import { refreshTilt } from './views/tilt.js';
@@ -98,6 +99,7 @@ onChange([
     else if (S.view === 'tilt') refreshTilt();
     else if (S.view === 'small') { if (el.tagName === 'SELECT') renderView(); else refreshSmall(); } // S2: results follow the readings
     else if (S.view === 'tankdata') refreshTankData();
+    else if (S.view === 'summary' && (path === 'small.basis.intervals' || path.startsWith('small.r12int.'))) renderView(); // T6c: the next-inspection table follows the rules
     if (path === 'units') renderAll();
     return;
   }
@@ -137,6 +139,7 @@ function dbFailed(e) {
   dbConfig.appVersion = APP_VERSION;
   try {
     S.company = (await db.getMeta('company')) || {};
+    setCompany12R1(S.company.r12); // T6c: the company's API 12R1 limits, for the calculations
     // v3.38.1: the header logo is on by default; a "No logo" saved before then is switched to the left once
     if (S.company.hf?.logo === 'none' && !S.company.hf.logoV38) { S.company.hf = { ...S.company.hf, logo: 'left', logoV38: true }; await db.setMeta('company', S.company); }
   }

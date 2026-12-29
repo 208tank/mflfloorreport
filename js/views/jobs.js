@@ -1,6 +1,7 @@
 // Jobs screen and Settings: the job list, new / demo / open / duplicate / delete, company and device settings;
 // opening and creating a job (refactoring step 14).
 import { APP_VERSION, S } from '../app/state.js';
+import { setCompany12R1 } from '../small.js';
 import { after, defineView, go, renderAll, renderView } from '../app/nav.js';
 import { onAction, onChange } from '../app/actions.js';
 import { appReload, changesText, checkStorage, fileChanges, leaveJobOk, loadJobs, recompute, scheduleSave } from '../app/persist.js';
@@ -58,6 +59,7 @@ function viewJobs() {
         <p class="muted">Install the app from the browser's address bar (or the Install button above) so it opens full-window and works without a connection.</p>
       </section>
     </div>
+    ${r12CardHTML()}
     <section class="card" id="hfCard">${hfCardHTML()}</section>
     <section class="card" id="storageCard">${storageCardHTML()}</section>
     <section class="card" id="backupCard">${backupCardHTML()}</section></div>`;
@@ -204,3 +206,27 @@ onAction({
   'hf-reset': async () => { delete S.company.hf; await db.setMeta('company', S.company); const c = document.getElementById('hfCard'); if (c) c.innerHTML = hfCardHTML(); },
 });
 void HF_DEFAULTS;
+
+/* T6c: the company's API 12R1 limits — entered once from the company's own copy (values and clause / table numbers
+   only), used by every job on the API 12R1 basis unless the job enters its own value. Lengths stored in mm. */
+function r12CardHTML() {
+  const r = S.company.r12 || {}, met = (r.units || S.jobs[0]?.units || 'imperial') === 'metric', U = met ? 'mm' : 'in';
+  const len = (k, label, ph = '') => `<label class="fld"><span class="lbl">${label} (${U})</span><span class="ctl"><input data-r12="${k}" data-r12k="len" inputmode="decimal" value="${r[k] == null ? '' : +(r[k] / (met ? 1 : 25.4)).toFixed(met ? 1 : 3)}" placeholder="${ph}"></span></label>`;
+  const yr = (k, label) => `<label class="fld"><span class="lbl">${label} (years)</span><span class="ctl"><input data-r12="${k}" data-r12k="num" inputmode="decimal" value="${r[k] ?? ''}"></span></label>`;
+  const tx = (k, label, ph) => `<label class="fld span2"><span class="lbl">${label}</span><span class="ctl"><input data-r12="${k}" value="${h(r[k] || '')}" placeholder="${ph}"></span></label>`;
+  return `<section class="card r12-card"><div class="sp-head"><h2>API 12R1 limits — company settings</h2><label class="fld inl"><span class="lbl">Units</span><select data-r12="units"><option value="imperial" ${met ? '' : 'selected'}>in</option><option value="metric" ${met ? 'selected' : ''}>mm</option></select></label></div>
+    <p class="muted small">Entered once from your company's copy of API 12R1: values and the clause or table numbers they come from — do not copy the standard's text. Every job on the API 12R1 basis uses them; a value entered on a job overrides that one value for that job. Blank: no limit.</p>
+    <h4>Settlement and tilt</h4><div class="fgrid g4">${len('plumb', 'Out-of-plumb limit')}${len('twist', 'Twist trigger (out of plane)')}${tx('refs', 'Source', 'API 12R1 clause / table numbers')}
+      ${len('edge', 'Edge settlement limit')}${len('edgeDist', 'Applies within (from the shell)', 'optional')}${tx('edgeRefs', 'Source of the edge limit', 'clause / table numbers')}</div>
+    <h4>Inspection intervals — maximums</h4><div class="fgrid g4">${yr('ut', 'UT thickness')}${yr('ext', 'In service (external)')}${yr('int', 'Out of service (internal)')}<div></div>${tx('intRefs', 'Source', 'API 12R1 clause numbers')}</div>
+  </section>`;
+}
+onChange([{ order: 271, when: (el) => el.matches('[data-r12]'), run: async (el) => {
+  const r = { ...(S.company.r12 || {}) }, k = el.dataset.r12, met = (r.units || S.jobs[0]?.units || 'imperial') === 'metric', v = el.value.trim();
+  if (k === 'units') r.units = v;
+  else if (el.dataset.r12k === 'len') { const n = parseFloat(v); if (v === '' || !Number.isFinite(n)) delete r[k]; else r[k] = n * (met ? 1 : 25.4); }
+  else if (el.dataset.r12k === 'num') { const n = parseFloat(v); if (v === '' || !Number.isFinite(n)) delete r[k]; else r[k] = n; }
+  else if (v) r[k] = v; else delete r[k];
+  S.company.r12 = r; setCompany12R1(r); await db.setMeta('company', S.company);
+  if (k === 'units') renderView(); else toast('API 12R1 company limits saved.');
+} }]);
