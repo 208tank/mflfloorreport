@@ -2,6 +2,7 @@
 import { equipFromLegacy, suggestEquip } from './equipment.js';
 import { defaultLayout } from './geometry.js';
 import { JOB_STEPS, JOB_SCHEMA, pendingSteps, runJobSteps, stepNotes } from './migrations.js';
+import { defaultTankData, migrateTankData } from './tankdata.js';
 import { defaultCalc } from './calc.js';
 import { defaultShell, migrateShell } from './shell.js';
 import { defaultRoof, migrateRoof } from './roof.js';
@@ -35,7 +36,7 @@ export function newJob(units = 'imperial') {
   return {
     id: uid(), app: 'tank-floor-inspector', schema: SCHEMA, created: Date.now(), updated: Date.now(), units,
     info: { client: '', owner: '', site: '', location: '', tankId: '', product: '', service: '', reportNo: '', workOrder: '', jobNo: '', poNo: '', inspDate: today, zeroRef: 'N', notes: '' },
-    tank: { diameter: null, height: null, tBottom: units === 'metric' ? 6 : 6.35, tAnnular: null, bottomType: 'Lap welded', coating: 'None', cp: false, rpb: false, yearBuilt: '', lastInternal: '', prevReport: '', code: 'API 650', edition: '', supp: '', sg: null, fillH: null, opTemp: null, src: {}, maker: '', serialNo: '', capacity: '', matFloor: '', matShell: '', matRoof: '' },
+    tank: { diameter: null, height: null, tBottom: units === 'metric' ? 6 : 6.35, tAnnular: null, bottomType: 'Lap welded', coating: 'None', cp: false, rpb: false, yearBuilt: '', lastInternal: '', prevReport: '', code: 'API 650', edition: '', supp: '', sg: null, fillH: null, opTemp: null, src: {}, maker: '', serialNo: '', capacity: '', matFloor: '', matShell: '', matRoof: '', ...defaultTankData() }, // schema 13: tank data record (tankdata.js)
     personnel: [], repairs: {}, docctl: defaultDocCtl(),
     tmin: defaultTmin(), // schema 10: the t-min and remaining life tool (tmin.js)
     quick: '', // schema 9: the quick start tool the job was started from ('' = a full job; quick.js)
@@ -63,7 +64,7 @@ function normalise(job) {
   const out = {
     ...base, ...job,
     info: { ...base.info, ...(job.info || {}) },
-    tank: { ...base.tank, ...(job.tank || {}), src: { ...((job.tank || {}).src || {}) } },
+    tank: { ...base.tank, ...(job.tank || {}), src: { ...((job.tank || {}).src || {}) }, ...migrateTankData(job.tank) },
     personnel: Array.isArray(job.personnel) ? job.personnel : [], repairs: job.repairs && typeof job.repairs === 'object' && !Array.isArray(job.repairs) ? job.repairs : {},
     docctl: { ...defaultDocCtl(), ...(job.docctl || {}), dist: Array.isArray(job.docctl?.dist) ? job.docctl.dist : [] },
     quick: QUICK_TOOLS.includes(job.quick) ? job.quick : '', tmin: migrateTmin(job.tmin),

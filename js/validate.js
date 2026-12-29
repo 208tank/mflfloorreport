@@ -56,6 +56,9 @@ export async function validateJobFile(data, { schema = Infinity, fileVersion = I
   for (const k of ['info', 'tank', 'layout', 'plates']) if (data.job[k] !== undefined && !isObj(data.job[k])) err(`The job’s ${k} part has the wrong type.`);
   for (const k of ['indications', 'features', 'nozzles', 'equipment', 'personnel']) if (data.job[k] !== undefined && !Array.isArray(data.job[k])) err(`The job’s ${k} part is not a list.`);
   for (const k of ['repairs', 'docctl', 'small', 'floorUT']) if (data.job[k] !== undefined && !isObj(data.job[k])) err(`The job’s ${k} part has the wrong type.`);
+  // schema 13: the tank data record
+  for (const k of ['dd', 'ddm', 'hist', 'facts']) if (data.job.tank?.[k] !== undefined && !isObj(data.job.tank[k])) err(`The tank data record’s ${k} part has the wrong type.`);
+  for (const [k, v] of Object.entries(isObj(data.job.tank?.hist) ? data.job.tank.hist : {})) if (!Array.isArray(v)) err(`The tank history list “${k}” has the wrong type.`);
   if (errors.length) return { errors, warnings, job: null };
   // ---- update a copy to this version
   let job;

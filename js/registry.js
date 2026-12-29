@@ -37,7 +37,7 @@ export function staticFrom(job) {
   const R = job.roof || {}, St = job.settle || {}, Sh = job.shell || {};
   return {
     units: job.units || 'imperial',
-    info: pick(job.info || {}, ['client', 'site', 'tankId', 'zeroRef']),
+    info: pick(job.info || {}, ['client', 'owner', 'site', 'tankId', 'zeroRef']),
     tank: clone(omit(job.tank, TANK_PER_INSP)),
     ...floorFrom(job),
     nozzles: (job.nozzles || []).map((n) => clone(omit(n, NOZZLE_READ))),
@@ -67,7 +67,7 @@ export function newTank(units = 'imperial') { const t = tankFromJob(newJob(units
 export function applyTank(j, t, { floor = null } = {}) {
   const b = newJob(t.units || 'imperial');
   j.units = t.units || j.units;
-  Object.assign(j.info, pick(t.info || {}, ['client', 'site', 'tankId', 'zeroRef']));
+  Object.assign(j.info, pick(t.info || {}, ['client', 'owner', 'site', 'tankId', 'zeroRef']));
   j.tank = { ...b.tank, ...clone(t.tank), ...pick(j.tank, TANK_PER_INSP) };
   const F = floor || floorFrom(t);
   j.layout = { ...b.layout, ...clone(F.layout) }; j.plates = clone(F.plates) || {}; j.features = clone(F.features) || [];

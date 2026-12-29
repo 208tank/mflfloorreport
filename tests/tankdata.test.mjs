@@ -1,0 +1,158 @@
+// Tank data record, stage T1 (js/tankfields.js, js/tankdata.js, js/quantities.js): the catalogue matches the user's
+// workbook, every field has a home, every condition has a rule, values, status and completeness, and job step 13.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { migrate, newJob, SCHEMA } from '../js/model.js';
+import { TANK_FIELDS, FIELD_CATEGORIES, FIELD, isTankField, homeOf, kindOf, optionsOf, ruleOf, CONDITIONS, FACTS, applies, statusOf, valueOf, completeness, LISTS, LIST_OF, migrateTankData, QUANTITY, qShow, qStore, qFmt } from '../js/tankdata.js';
+import { tankFromJob, applyTank, staticFrom } from '../js/registry.js';
+import { validateJobFile } from '../js/validate.js';
+import { diffJobs } from '../js/revdiff.js';
+
+const fixture = (n) => JSON.parse(readFileSync(new URL(`./fixtures/${n}.json`, import.meta.url), 'utf8'));
+const getP = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
+
+test('T1: the catalogue is the workbook’s Field Table — 333 fields, 23 categories, the same counts', () => {
+  assert.equal(TANK_FIELDS.length, 333); assert.equal(FIELD_CATEGORIES.length, 23);
+  assert.equal(new Set(TANK_FIELDS.map((f) => f.id)).size, 333, 'ids unique');
+  assert.equal(new Set(TANK_FIELDS.map((f) => f.key)).size, 333, 'program field names unique');
+  const n = (cat, req) => TANK_FIELDS.filter((f) => f.cat === cat && f.req === req).length;
+  // the workbook's Summary sheet
+  assert.deepEqual([n('Identification & nameplate', 'Required'), n('Identification & nameplate', 'Conditional'), n('Identification & nameplate', 'Recommended')], [7, 3, 3]);
+  assert.deepEqual([n('Shell courses', 'Required'), n('Shell courses', 'Conditional'), n('Shell courses', 'Recommended')], [13, 7, 3]);
+  assert.deepEqual([n('Inspector & report record', 'Required'), n('Inspector & report record', 'Conditional'), n('Inspector & report record', 'Recommended')], [14, 2, 3]);
+  const cls = {}; for (const f of TANK_FIELDS) cls[f.cls] = (cls[f.cls] || 0) + 1;
+  assert.deepEqual(cls, { 'Design data': 167, 'Service data': 24, 'Field-measured': 62, History: 40, 'Report record': 40 });
+  assert.equal(TANK_FIELDS.filter(isTankField).length, 231);
+  for (const f of TANK_FIELDS) assert.ok(['Required', 'Conditional', 'Recommended'].includes(f.req), f.id);
+});
+
+test('T1: every tank field has a home; existing homes are real places in a job', () => {
+  const j = newJob();
+  for (const f of TANK_FIELDS.filter(isTankField)) {
+    const h = homeOf(f);
+    assert.ok(h.at || h.course || h.nozzle || h.list || h.calc || h.derived, `${f.id} has no home`);
+    if (h.at && !h.at.startsWith('tank.dd.')) assert.notEqual(getP(j, h.at.split('.').slice(0, -1).join('.')), undefined, `${f.id}: ${h.at}`);
+    if (h.list) assert.ok(LISTS[h.list].fields.includes(f.id));
+  }
+  // the places the app already used keep their values
+  assert.equal(homeOf(FIELD.get('GEO-01')).at, 'tank.diameter');
+  assert.equal(homeOf(FIELD.get('SHL-03')).course, 't'); assert.equal(homeOf(FIELD.get('NOZ-04')).nozzle, 'tNom');
+  assert.equal(homeOf(FIELD.get('LOD-01')).at, 'tank.dd.wind_v', 'new fields go to tank.dd');
+  assert.deepEqual(homeOf(FIELD.get('SHL-15')), { course: 'ca_shell', dd: true });
+  assert.deepEqual(homeOf(FIELD.get('RAH-04')), { list: 'hydro', key: 'hydro_date' });
+  assert.equal(LIST_OF.size, 17);
+  // job fields are left to the job
+  assert.deepEqual(homeOf(FIELD.get('THK-02')), { job: true });
+});
+
+test('T1: every condition of a tank field has a rule; facts exist; kinds are known', () => {
+  const asks = new Set();
+  for (const f of TANK_FIELDS.filter((x) => isTankField(x) && x.req === 'Conditional')) {
+    const r = ruleOf(f);
+    assert.ok(r.fact || r.any || r.all || r.ask, `${f.id}: ${f.cond}`);
+    for (const k of [r.fact, ...(r.any || []), ...(r.all || [])].filter(Boolean)) assert.ok(FACTS[k], `${f.id}: fact ${k}`);
+    if (r.ask && !r.fact && !r.any && !r.all) asks.add(f.cond);
+  }
+  assert.ok(asks.has('If fitted') && asks.has('If available'));
+  for (const c of Object.keys(CONDITIONS)) if (c) assert.ok(TANK_FIELDS.some((f) => f.cond === c), `unused condition ${c}`);
+  const LEN = ['big', 'small', 't', 'rate', 'tempJob'];
+  for (const f of TANK_FIELDS.filter(isTankField)) {
+    const k = kindOf(f);
+    assert.ok(['text', 'date', 'yn', 'file', 'list', ...LEN, ...Object.keys(QUANTITY)].includes(k), `${f.id}: ${k}`);
+    if (k === 'list') assert.ok(optionsOf(f).length >= 2, `${f.id} options`);
+  }
+});
+
+test('T1: quantities are stored in SI and shown in the job’s units', () => {
+  const us = { units: 'imperial' }, si = { units: 'metric' };
+  assert.equal(qShow(100, 'temp', us), 212); assert.equal(qStore(212, 'temp', us), 100);
+  assert.ok(Math.abs(qShow(1, 'pg', us) - 4.014631) < 1e-9);
+  assert.ok(Math.abs(qStore(1000, 'vol', us) - 158.987) < 0.01, 'bbl → m³');
+  assert.equal(qShow(5, 'vol', si), 5);
+  assert.equal(qShow(36000, 'psi', us), 36000); assert.ok(Math.abs(qShow(36000, 'psi', si) - 248.21) < 0.01, 'psi stored, MPa shown');
+  assert.equal(qFmt(100, 'temp', si), '100 °C'); assert.equal(qFmt(null, 'temp', us), '—');
+  for (const k of Object.keys(QUANTITY)) { const v = qStore(qShow(37.5, k, us), k, us); assert.ok(Math.abs(v - 37.5) < 1e-9, k); }
+});
+
+test('T1: conditional fields follow the tank — roof type, lining, CP, and the per-field answers', () => {
+  const j = migrate(fixture('demo')), F = (id) => FIELD.get(id);
+  const roof = j.roof.type;
+  j.roof.type = 'fixed';
+  assert.equal(applies(j, F('FLR-02')), false); assert.equal(statusOf(j, F('FLR-02')), 'hidden');
+  assert.equal(applies(j, F('ROF-03')), true);
+  j.roof.type = 'efr';
+  assert.equal(applies(j, F('FLR-02')), true); assert.equal(applies(j, F('FLR-06')), true); assert.equal(applies(j, F('APP-04')), false);
+  assert.equal(applies(j, F('ROF-03')), false);
+  j.roof.type = roof;
+  // a lining shows the lining fields
+  j.tank.coating = 'None'; assert.equal(applies(j, F('CTG-02')), false);
+  j.tank.coating = 'Thin film'; assert.equal(applies(j, F('CTG-02')), true);
+  // "if fitted": asked for the field itself
+  assert.equal(applies(j, F('APP-07')), undefined); assert.equal(statusOf(j, F('APP-07')), 'ask');
+  j.tank.ddm['APP-07'] = { applies: false }; assert.equal(statusOf(j, F('APP-07')), 'hidden');
+  j.tank.ddm['APP-07'] = { applies: true }; assert.equal(statusOf(j, F('APP-07')), 'missing');
+  // seismic is a fact to answer once
+  assert.equal(applies(j, F('LOD-05')), undefined);
+  j.tank.facts.seismic = false; assert.equal(applies(j, F('LOD-05')), false);
+  j.tank.facts.seismic = true; assert.equal(applies(j, F('LOD-05')), true);
+  // marked not available / not applicable
+  j.tank.ddm['IDN-11'] = { st: 'nav', why: 'No drawings on file' };
+  assert.equal(statusOf(j, F('IDN-11')), 'nav');
+});
+
+test('T1: values from the places the app already uses; per-course and per-nozzle fields', () => {
+  const j = migrate(fixture('demo')), F = (id) => FIELD.get(id);
+  assert.equal(valueOf(j, F('GEO-01')), j.tank.diameter);
+  assert.deepEqual(valueOf(j, F('SHL-03')), j.shell.courses.map((c) => c.tNom));
+  assert.ok(valueOf(j, F('SHL-04')).every((m) => m === j.shell.matl), 'course material falls back to the shell material');
+  assert.equal(statusOf(j, F('SHL-03')), 'ok');
+  assert.equal(statusOf(j, F('SHL-15')), 'missing', 'new per-course field, empty');
+  j.shell.courses[0].dd = { ca_shell: 1.6 };
+  assert.equal(statusOf(j, F('SHL-15')), 'part');
+  assert.deepEqual(valueOf(j, F('NOZ-01')), j.nozzles.map((n) => n.mark));
+  assert.equal(statusOf(j, F('LOD-01')), 'missing'); j.tank.dd.wind_v = 160; assert.equal(statusOf(j, F('LOD-01')), 'ok');
+  // history lists
+  assert.equal(statusOf(j, F('RAH-04')), 'missing');
+  j.tank.hist.hydro = [{ id: 'h1', date: '1998-05-01', hydro_date: '1998-05-01', hydro_lvl: 12000 }];
+  assert.equal(statusOf(j, F('RAH-04')), 'ok');
+});
+
+test('T1: completeness by category for a tank record', () => {
+  const j = migrate(fixture('demo')), c = completeness(j);
+  assert.equal(c.cats.length, 20, 'three categories hold only job fields (thickness readings, distortion, report record)');
+  assert.ok(!c.cats.some((x) => ['Measured thickness & condition', 'Distortion & tolerances', 'Inspector & report record'].includes(x.cat)));
+  assert.equal(c.total.fields, 231);
+  assert.equal(c.cats.reduce((a, x) => a + x.fields, 0), 231);
+  assert.ok(c.total.req > 60 && c.total.reqDone > 10 && c.total.reqDone < c.total.req, JSON.stringify([c.total.req, c.total.reqDone]));
+  assert.ok(c.total.missing.includes('IDN-11') && !c.total.missing.includes('GEO-01'));
+  // filling a required field moves it to done
+  j.tank.dd.drawing_nos = 'D-101 Rev 2';
+  const c2 = completeness(j); assert.equal(c2.total.reqDone, c.total.reqDone + 1);
+});
+
+test('T1: step 13 — blocks added, sources copied, safe to repeat; the registry keeps the record', () => {
+  const raw = { ...fixture('demo'), schema: 12 }; raw.tank = { ...raw.tank, src: { diameter: 'nameplate', yearBuilt: 'drawing' } };
+  const log = [], j = migrate(raw, { log });
+  assert.deepEqual(log.map((l) => l.to), [13]); assert.equal(j.schema, SCHEMA);
+  assert.deepEqual(j.tank.ddm['GEO-01'], { src: 'nameplate' }); assert.deepEqual(j.tank.ddm['IDN-07'], { src: 'drawing' });
+  assert.deepEqual([j.tank.dd, j.tank.hist, j.tank.facts], [{}, {}, {}]);
+  assert.deepEqual(migrate(j), j, 'repeat changes nothing');
+  assert.deepEqual(migrateTankData({ hist: { hydro: [{ id: 'a' }], bogus: [1], repairs: 'x' } }).hist, { hydro: [{ id: 'a' }] });
+  // the registry keeps the tank data and the owner; a new job from the tank gets them
+  j.info.owner = 'Owner Co'; j.tank.dd.wind_v = 160; j.tank.hist.hydro = [{ id: 'h1', date: '1998-05-01' }]; j.tank.facts.seismic = false;
+  const t = tankFromJob(j);
+  assert.equal(t.info.owner, 'Owner Co'); assert.equal(t.tank.dd.wind_v, 160); assert.equal(t.tank.hist.hydro.length, 1);
+  const k = migrate(applyTank(newJob(), t));
+  assert.equal(k.tank.dd.wind_v, 160); assert.equal(k.tank.facts.seismic, false); assert.equal(k.info.owner, 'Owner Co');
+  assert.deepEqual(staticFrom(k).tank.dd, { wind_v: 160 });
+});
+
+test('T1: validation and the revision compare cover the tank data record', async () => {
+  const j = migrate(fixture('demo'));
+  const bad = await validateJobFile({ format: 'tank-floor-inspector', version: 1, job: { ...j, tank: { ...j.tank, dd: [] } } }, { schema: SCHEMA, fileVersion: 2 });
+  assert.ok(bad.errors.some((e) => /tank data record’s dd part/.test(e)));
+  const b = structuredClone(j); b.tank.dd.wind_v = 160; b.tank.hist.hydro = [{ id: 'h1', date: '1998-05-01' }];
+  const rows = diffJobs(j, b);
+  assert.ok(rows.some((r) => /Tank data/.test(r.item + r.field + r.area)), JSON.stringify(rows));
+});

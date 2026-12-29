@@ -129,7 +129,17 @@ export const JOB_STEPS = [
     run() { /* job.tmin.floor starts empty (normalise fills it in); nothing existing changes */ } },
   { to: 12, name: 'Free floor layout: plates placed one by one (layout.free)',
     notes: () => [],
-    run() { /* layout.free starts empty (defaultLayout); existing layouts are unchanged */ } }
+    run() { /* layout.free starts empty (defaultLayout); existing layouts are unchanged */ } },
+  { to: 13, name: 'Tank data record: design, service and history fields of the tank data catalogue',
+    notes: () => [],
+    // tank.dd / ddm / hist / facts start empty (normalise fills them in); the sources already recorded for design
+    // values (tank.src, schema 5) are copied to the matching catalogue fields
+    run(out) {
+      const map = { code: 'COD-01', yearBuilt: 'IDN-07', diameter: 'GEO-01', height: 'GEO-02', tBottom: 'BTM-01', tAnnular: 'BTM-12', bottomType: 'BTM-05', sg: 'SVC-03', fillH: 'GEO-03', opTemp: 'SVC-07' };
+      const t = out.tank || (out.tank = {}), src = t.src || {};
+      t.ddm = t.ddm && typeof t.ddm === 'object' ? t.ddm : {};
+      for (const [k, id] of Object.entries(map)) if (src[k] && !t.ddm[id]?.src) t.ddm[id] = { ...(t.ddm[id] || {}), src: src[k] };
+    } }
 ];
 export const JOB_SCHEMA = JOB_STEPS.at(-1).to;
 

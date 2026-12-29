@@ -91,7 +91,7 @@ test('free layout: stored plates are cleaned; a new job has an empty free layout
   assert.equal(cleanPlate({ id: 'x', x0: 0, y0: 0, w: 0, h: 5 }), null);
   assert.equal(cleanPlate({ x0: 0, y0: 0, w: 1, h: 1 }), null);
   assert.deepEqual(cleanPlate({ id: 'x', x0: '1', y0: 2, w: 3, h: 4, row: '', no: 7 }), { id: 'x', x0: 1, y0: 2, w: 3, h: 4, row: null, no: 7, label: '' });
-  const j = newJob(); assert.deepEqual(j.layout.free, []); assert.equal(j.schema, 12);
+  const j = newJob(); assert.deepEqual(j.layout.free, []); assert.equal(j.schema, 13);
   // per-plate size overrides do not apply to free plates (a free plate is its own size)
   const k = newJob(); k.tank.diameter = 30 * FT; k.layout.mode = 'free'; k.layout.free = [{ id: 'p', x0: -1000, y0: -1000, w: 2000, h: 1000 }];
   k.plates = { p: { len: 9000, orient: 'v' } };
